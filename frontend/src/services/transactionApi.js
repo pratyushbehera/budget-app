@@ -37,7 +37,9 @@ export const useAddTransaction = () => {
     mutationFn: ({ transaction }) => api.post("/api/transactions", transaction),
 
     onSuccess: () => {
-      queryClient.invalidateQueries(["transactions"]);
+      for (const key of ["transactions", "dashboard", "group", "group-activity"]) {
+        queryClient.invalidateQueries({ queryKey: [key] });
+      }
     },
   });
 };
@@ -53,7 +55,9 @@ export const useEditTransaction = () => {
       api.put(`/api/transactions/${id}`, updates),
 
     onSuccess: () => {
-      queryClient.invalidateQueries(["transactions"]);
+      for (const key of ["transactions", "dashboard", "group", "group-activity"]) {
+        queryClient.invalidateQueries({ queryKey: [key] });
+      }
     },
   });
 };
@@ -68,7 +72,9 @@ export const useDeleteTransaction = () => {
     mutationFn: (id) => api.del(`/api/transactions/${id}`),
 
     onSuccess: () => {
-      queryClient.invalidateQueries(["transactions"]);
+      for (const key of ["transactions", "dashboard", "group", "group-activity"]) {
+        queryClient.invalidateQueries({ queryKey: [key] });
+      }
     },
   });
 };

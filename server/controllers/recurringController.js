@@ -1,3 +1,4 @@
+const { active, splitError } = require('../utils/groupLedger');
 const { RecurringInstance, RecurringRule } = require("../models/Recurring");
 const { Transaction } = require("../models/Budget");
 const Group = require("../models/Group");
@@ -60,14 +61,22 @@ exports.approveRecurringInstance = async (req, res) => {
       return res.status(400).json({ message: "Rule not found" });
     }
 
-    // 🔥 Create REAL transaction (reuse your schema)
+    if (rule.groupId) {
+      const group = await Group.findById(rule.groupId);
+      if (!group || !active(group, req.user.id)) return res.status(403).json({ message: 'Not an active member' });
+      const message = splitError(group, rule.paidBy, amount ?? instance.amount, rule.splitDetails);
+      if (message) return res.status(400).json({ message });
+    } else if (rule.splitDetails?.length) {
+      return res.status(400).json({ message: 'Review legacy rule with missing group before approval' });
+    }
     const tx = await Transaction.create({
       id: uid(),
       userId: req.user.id,
       paidBy: rule.groupId ? rule.paidBy : req.user.id,
       date: date || instance.dueDate,
-      category: rule.category,
-      categoryId: rule.categoryId,
+      category: rule.groupId ? 'Group expense' : rule.category,
+      categoryId: rule.groupId ? undefined : rule.categoryId,
+      kind: rule.groupId ? 'expense' : undefined,
       amount: amount ?? instance.amount,
       notes: `Recurring: ${rule.title}`,
       groupId: rule.groupId || null,
@@ -144,7 +153,7 @@ exports.createRecurringRule = async (req, res) => {
       splitDetails = [],
     } = req.body;
 
-    if (!title || !amount || !categoryId || !frequency || !startDate) {
+    if (!title || !amount || (!groupId && !categoryId) || !frequency || !startDate) {
       return res.status(400).json({ message: "Missing required fields" });
     }
 
@@ -155,57 +164,18 @@ exports.createRecurringRule = async (req, res) => {
         return res.status(400).json({ message: "Invalid groupId" });
       }
 
-      const isMember = group.members.some(
-        (m) => m.userId?.toString() === req.user.id
-      );
-
-      if (!isMember) {
-        return res
-          .status(403)
-          .json({ message: "You are not part of this group" });
-      }
-
-      if (!paidBy) {
-        return res.status(400).json({
-          message: "paidBy is required for group recurring",
-        });
-      }
-
-      const validPayer = group.members.some(
-        (m) => m.userId?.toString() === paidBy.toString()
-      );
-
-      if (!validPayer) {
-        return res.status(400).json({
-          message: "paidBy must be a member of the group",
-        });
-      }
-
-      // Validate splitDetails
-      if (!Array.isArray(splitDetails) || splitDetails.length === 0) {
-        return res.status(400).json({
-          message: "splitDetails required for group recurring",
-        });
-      }
-
-      const groupUserIds = group.members.map((m) => m.userId?.toString());
-
-      for (const s of splitDetails) {
-        if (!groupUserIds.includes(s.userId?.toString())) {
-          return res.status(400).json({
-            message: "Invalid splitDetails member",
-          });
-        }
-      }
+      if (!active(group, req.user.id)) return res.status(403).json({ message: 'Not an active member' });
+      const message = splitError(group, paidBy, amount, splitDetails);
+      if (message) return res.status(400).json({ message });
     }
 
     const rule = await RecurringRule.create({
       userId: req.user.id,
       title,
-      type,
+      type: groupId ? 'expense' : type,
       amount,
-      category,
-      categoryId,
+      category: groupId ? 'Group expense' : category,
+      categoryId: groupId ? undefined : categoryId,
       frequency,
       interval: 1,
       startDate,

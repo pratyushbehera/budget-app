@@ -26,11 +26,12 @@ export function SplitSection({
       </h3>
 
       <Select
+        name="paidBy"
         label="Paid By"
         placeholder="Paid By"
         value={paidBy}
         onChange={onPaidByChange}
-        options={selectedGroup.members.map((member) => ({
+        options={selectedGroup.members.filter(m => m.userId?._id && m.status !== "pending").map((member) => ({
           label: member.userId?.firstName || member.email,
           value: member.userId?._id,
         }))}
@@ -52,10 +53,16 @@ export function SplitSection({
       </div>
 
       <div className="mt-3 space-y-2">
+        {splitMode === "equal" && splitDetails.map(s => (
+          <div key={s.userId} className="flex justify-between gap-2 text-sm">
+            <span className="truncate">{s.email}</span>
+            <span>₹{s.amount.toFixed(2)}</span>
+          </div>
+        ))}
         {splitMode === "percent" &&
           splitDetails.map((s, idx) => (
             <div
-              key={idx}
+              key={s.userId}
               className="flex justify-between items-center text-sm"
             >
               <span className=" dark:text-white">{s.email}</span>
@@ -75,7 +82,7 @@ export function SplitSection({
         {splitMode === "exact" &&
           splitDetails.map((s, idx) => (
             <div
-              key={idx}
+              key={s.userId}
               className="flex justify-between items-center text-sm"
             >
               <span className=" dark:text-white">{s.email}</span>
@@ -93,10 +100,11 @@ export function SplitSection({
           ))}
       </div>
 
-      {!isSplitValid && (
+      {!isSplitValid && !!amount && (
         <p className="text-xs text-red-500 mt-2">
-          Split total ({totalSplit}) must equal transaction amount (
-          {amount || 0})
+          {splitMode === "percent" ? "Percentages must total 100%." :
+            !splitDetails.length ? "No active participants." :
+              `Enter amounts in whole paise. Split total (${Number.isFinite(totalSplit) ? totalSplit : "invalid"}) must equal ${amount}.`}
         </p>
       )}
     </div>

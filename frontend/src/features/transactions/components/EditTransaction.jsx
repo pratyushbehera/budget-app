@@ -19,7 +19,10 @@ import Typography from "@/shared/system/Typography";
 
 const transactionSchema = yup.object().shape({
   date: yup.string().required("Date is required"),
-  categoryId: yup.string().required("Category is required"),
+  categoryId: yup.string().nullable().when("groupId", {
+    is: (groupId) => !groupId,
+    then: (schema) => schema.required("Category is required"),
+  }),
   amount: yup
     .number()
     .typeError("Amount must be a number")
@@ -30,7 +33,7 @@ const transactionSchema = yup.object().shape({
 
 export const EditTransaction = ({ transaction, onClose }) => {
   const { category: categoryList, loading: isCatLoading } = useSelector(
-    (s) => s.category
+    (s) => s.category,
   );
   const { groups = [] } = useSelector((s) => s.group || {});
   const { addToast } = useToast();
@@ -77,12 +80,13 @@ export const EditTransaction = ({ transaction, onClose }) => {
     let categoryId = transaction.categoryId;
     if (!categoryId) {
       categoryId = categoryList.find(
-        (ct) => ct.name === transaction.category
+        (ct) => ct.name === transaction.category,
       )?._id;
     }
 
     reset({
       ...transaction,
+      amount: transaction.groupAmount ?? transaction.amount,
       categoryId,
       groupId: transaction.groupId || "",
       paidBy: transaction.paidBy || transaction.userId,
@@ -102,50 +106,7 @@ export const EditTransaction = ({ transaction, onClose }) => {
     updateExact,
     totalSplit,
     isSplitValid,
-    setSplitDetails,
-  } = useSplitCalculation(formValues?.amount, selectedGroup?.members);
-
-  // Initialize split details when editing
-  useEffect(() => {
-    if (!selectedGroup || !formValues?.amount || !transaction?.splitDetails)
-      return;
-
-    const initialized = selectedGroup.members.map((m) => {
-      const existing = transaction.splitDetails.find(
-        (s) => s.userId === m.userId?._id || s.email === m.email
-      );
-
-      return {
-        userId: m.userId?._id || null,
-        email: m.email,
-        percent: 0,
-        amount: existing?.shareAmount || 0,
-      };
-    });
-
-    setSplitDetails(initialized);
-
-    // Detect mode
-    const total = Number(formValues.amount);
-    const equalAmt = total / initialized.length;
-
-    const isEqual = initialized.every(
-      (itm) => Math.abs(itm.amount - equalAmt) < 0.01
-    );
-
-    if (isEqual) return setSplitMode("equal");
-
-    const percentSum = initialized.reduce((sum, s) => sum + s.percent, 0);
-    if (Math.abs(percentSum - 100) < 1) return setSplitMode("percent");
-
-    setSplitMode("exact");
-  }, [
-    selectedGroup,
-    transaction,
-    formValues?.amount,
-    setSplitDetails,
-    setSplitMode,
-  ]);
+  } = useSplitCalculation(formValues?.amount, selectedGroup?.members, transaction);
 
   if (isCatLoading) return "Loading...";
 
@@ -198,7 +159,7 @@ export const EditTransaction = ({ transaction, onClose }) => {
               title: "Error updating",
               message: err?.message || "Something went wrong.",
             }),
-        }
+        },
       );
     } catch (err) {
       addToast({
@@ -232,7 +193,7 @@ export const EditTransaction = ({ transaction, onClose }) => {
                 {...register("date")}
               />
 
-              <Select
+              {!formValues.groupId && (<Select
                 label="Category"
                 required
                 placeholder="Select a category"
@@ -242,10 +203,10 @@ export const EditTransaction = ({ transaction, onClose }) => {
                 }))}
                 error={errors?.categoryId?.message}
                 {...register("categoryId")}
-              />
+              />)}
             </div>
             <Input
-              label="Amount"
+              label={formValues.groupId ? "Full group amount" : "Amount"}
               id="edit-amount"
               required
               placeholder="0.00"
@@ -270,7 +231,7 @@ export const EditTransaction = ({ transaction, onClose }) => {
             groups={groups}
             form={formValues}
             updateFormField={updateFormField}
-            disabled={false}
+            disabled={!!transaction.groupId}
           />
 
           {/* ---------------- Split Section ---------------- */}

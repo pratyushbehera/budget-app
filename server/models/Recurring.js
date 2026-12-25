@@ -38,6 +38,7 @@ const RecurringRuleSchema = new mongoose.Schema(
     autoApprove: { type: Boolean, default: false },
 
     isActive: { type: Boolean, default: true },
+    groupId: { type: mongoose.Schema.Types.ObjectId, ref: 'Group' },
     paidBy: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "User",

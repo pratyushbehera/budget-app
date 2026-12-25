@@ -41,7 +41,9 @@ export const DeleteTransaction = ({ transaction, onClose }) => {
       <Modal.Header>Delete Transaction</Modal.Header>
       <Modal.Body>
         <p className="text-sm text-gray-600 dark:text-gray-400 mb-5">
-          Are you sure you want to delete this transaction?
+          {transaction.groupId
+            ? `Delete the entire ₹${transaction.amount} expense for everyone in the group?`
+            : "Are you sure you want to delete this transaction?"}
         </p>
       </Modal.Body>
       <Modal.Footer>

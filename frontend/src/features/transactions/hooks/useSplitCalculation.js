@@ -1,110 +1,32 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
+import { calculateSplit } from "./splitMath.mjs";
 
-/**
- * useSplitCalculation(amount, groupMembers)
- * - amount: number or numeric string
- * - groupMembers: array of members (each having userId?._id and email)
- */
-export function useSplitCalculation(amount, groupMembers) {
-  const [splitMode, setSplitMode] = useState("equal");
-  const [splitDetails, setSplitDetails] = useState([]);
-
-  // initialize when members change
-  useEffect(() => {
-    if (Array.isArray(groupMembers) && groupMembers.length > 0) {
-      setSplitDetails(
-        groupMembers.map((m) => ({
-          userId: m.userId?._id || null,
-          email: m.email,
-          percent: 0,
-          amount: 0,
-        })),
-      );
-    }
-  }, [groupMembers]);
-
-  useEffect(() => {
-    if (splitMode !== "equal" || splitDetails.length === 0) return;
-
-    const n = splitDetails.length;
-    const total = Number(amount || 0);
-    const equalAmount = n ? +(total / n).toFixed(2) : 0;
-    const equalPercent = n ? +(100 / n).toFixed(2) : 0;
-
-    setSplitDetails((prev) =>
-      prev.map((s) => ({
-        ...s,
-        amount: equalAmount,
-        percent: equalPercent,
-      })),
-    );
-  }, [splitMode, amount, splitDetails.length]);
-
-  useEffect(() => {
-    if (!splitDetails.length) return;
-
-    if (splitMode === "percent") {
-      setSplitDetails((prev) =>
-        prev.map((s) => ({
-          ...s,
-          percent: 0, // ✅ reset
-          amount: 0,
-        })),
-      );
-    }
-
-    if (splitMode === "exact") {
-      setSplitDetails((prev) =>
-        prev.map((s) => ({
-          ...s,
-          amount: 0, // ✅ reset
-          percent: 0,
-        })),
-      );
-    }
-  }, [splitMode, splitDetails.length]);
-
-  const updatePercent = (idx, percent) => {
-    const val = Number(percent || 0);
-    const total = Number(amount || 0);
-
-    setSplitDetails((prev) =>
-      prev.map((s, i) => {
-        const p = i === idx ? val : Number(s.percent || 0);
-        return {
-          ...s,
-          percent: p,
-          amount: +((p / 100) * total).toFixed(2),
-        };
-      }),
-    );
+export function useSplitCalculation(amount, groupMembers = [], original) {
+  const [mode, setMode] = useState(null);
+  const [inputs, setInputs] = useState({});
+  const members = groupMembers.filter(m => m.userId?._id && m.status !== "pending")
+    .map(m => {
+      const userId = m.userId._id;
+      const prior = original?.splitDetails?.find(s =>
+        s.userId ? s.userId === userId : s.email === m.email);
+      return {
+        userId, email: m.email, amount: prior?.shareAmount ?? 0, percent: 0,
+        ...inputs[userId],
+      };
+    });
+  const equal = calculateSplit(original?.groupAmount ?? original?.amount, "equal", members);
+  const custom = original?.groupId && members.some((m, i) =>
+    equal.splitDetails[i].amount !== (original.splitDetails.find(s => s.userId === m.userId)?.shareAmount ?? 0));
+  const splitMode = mode || (custom ? "exact" : "equal");
+  const update = (index, field, value) => {
+    const id = members[index].userId;
+    setInputs(prev => ({ ...prev, [id]: { ...prev[id], [field]: value } }));
   };
-
-  const updateExact = (idx, amt) => {
-    const val = Number(amt || 0);
-    setSplitDetails((cur) =>
-      cur.map((s, i) => (i === idx ? { ...s, amount: val } : s)),
-    );
-  };
-
-  const totalSplit =
-    splitMode === "percent"
-      ? splitDetails.reduce((s, d) => s + Number(d.percent || 0), 0)
-      : splitDetails.reduce((s, d) => s + Number(d.amount || 0), 0);
-
-  const isSplitValid =
-    splitMode === "percent"
-      ? Math.abs(totalSplit - 100) < 0.01
-      : Math.abs(totalSplit - Number(amount || 0)) < 0.01;
-
   return {
+    ...calculateSplit(amount, splitMode, members),
     splitMode,
-    setSplitMode,
-    splitDetails,
-    updatePercent,
-    updateExact,
-    totalSplit,
-    isSplitValid,
-    setSplitDetails,
+    setSplitMode: setMode,
+    updatePercent: (i, value) => update(i, "percent", value),
+    updateExact: (i, value) => update(i, "amount", value),
   };
 }

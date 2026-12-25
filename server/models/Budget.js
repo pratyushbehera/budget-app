@@ -10,10 +10,11 @@ const TransactionSchema = new mongoose.Schema({
   },
   date: { type: String, required: true },
   category: { type: String, required: true },
+  kind: { type: String, enum: ['expense', 'settlement'] },
   categoryId: {
     type: mongoose.Schema.Types.ObjectId,
     ref: "Category",
-    required: true,
+    required() { return !this.groupId; },
   },
   amount: { type: Number, required: true },
   notes: { type: String },

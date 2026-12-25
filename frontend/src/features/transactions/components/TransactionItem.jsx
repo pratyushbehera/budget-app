@@ -9,7 +9,7 @@ export const TransactionItem = ({ tx, onEdit, onDelete }) => {
   const isIncome =
     tx.type?.toLowerCase() === "income" ||
     ["salary", "bonus", "interest", "dividend", "other income"].includes(
-      tx.category.toLowerCase()
+      tx.category.toLowerCase(),
     );
 
   const Icon = categoryIconMap[tx.category.toLowerCase()] || Wallet;
@@ -26,10 +26,10 @@ export const TransactionItem = ({ tx, onEdit, onDelete }) => {
         <div
           className={`w-12 h-12 sm:w-14 sm:h-14 rounded-xl sm:rounded-2xl flex items-center justify-center shadow-lg transition-transform duration-300 group-hover:scale-110 group-hover:rotate-3 flex-shrink-0
             ${
-              isIncome
-                ? "bg-emerald-500 shadow-emerald-500/20 text-white"
-                : "bg-rose-500 shadow-rose-500/20 text-white"
-            }`}
+    isIncome
+      ? "bg-emerald-500 shadow-emerald-500/20 text-white"
+      : "bg-rose-500 shadow-rose-500/20 text-white"
+    }`}
         >
           <Icon className="w-6 h-6 sm:w-7 sm:h-7" strokeWidth={2.5} />
         </div>
@@ -82,25 +82,25 @@ export const TransactionItem = ({ tx, onEdit, onDelete }) => {
           </p>
         </div>
 
-        {/* Actions Menu */}
-        <div className="flex items-center gap-1">
-          <Button
-            size="icon-sm"
-            variant="secondary"
-            aria-label="Edit transaction"
-            leftIcon={<Pencil size={16} strokeWidth={2} />}
-            onClick={() => onEdit(tx)}
-          ></Button>
+        {tx.canEdit !== false && (
+          <div className="flex items-center gap-1">
+            <Button
+              size="icon-sm"
+              variant="secondary"
+              aria-label="Edit transaction"
+              leftIcon={<Pencil size={16} strokeWidth={2} />}
+              onClick={() => onEdit(tx)}
+            ></Button>
 
-          <Button
-            onClick={() => onDelete(tx)}
-            leftIcon={<Trash2 size={16} strokeWidth={2} />}
-            variant="ghost"
-            className="border hover:text-tertiary-500 "
-            size="icon-sm"
-            aria-label="Delete transaction"
-          ></Button>
-        </div>
+            <Button
+              onClick={() => onDelete(tx.groupId ? { ...tx, amount: tx.groupAmount } : tx)}
+              leftIcon={<Trash2 size={16} strokeWidth={2} />}
+              variant="ghost"
+              className="border hover:text-tertiary-500 "
+              size="icon-sm"
+              aria-label="Delete transaction"
+            ></Button>
+          </div>)}
       </div>
     </li>
   );

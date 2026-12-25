@@ -2,7 +2,7 @@ const { Transaction } = require("../models/Budget");
 const Group = require("../models/Group");
 const GroupActivity = require("../models/GroupActivity");
 const User = require("../models/User");
-const Category = require("../models/Category");
+const { active, ledger, paise } = require('../utils/groupLedger');
 
 // POST /api/groups
 exports.createGroup = async (req, res) => {
@@ -112,51 +112,14 @@ exports.getGroupSummary = async (req, res) => {
     // 2. Load all group transactions
     const transactions = await Transaction.find({ groupId });
 
-    // 3. Initialize balances and totalPaid tracking
-    const balances = {};
-    const totalPaid = {};
-    group.members.forEach((m) => {
-      const key = m.userId?._id?.toString() || m.email;
-      balances[key] = 0;
-      totalPaid[key] = {
-        id: key,
-        name: m.userId?.firstName || m.email,
-        email: m.email,
-        amount: 0,
-      };
-    });
-
-    // 4. Process each transaction
-    transactions.forEach((tx) => {
-      const payer = tx.paidBy?.toString() || tx.userId?.toString();
-
-      if (balances[payer] !== undefined) balances[payer] += tx.amount;
-      else balances[payer] = tx.amount;
-
-      if (totalPaid[payer]) totalPaid[payer].amount += tx.amount;
-      else {
-        totalPaid[payer] = { id: payer, name: "Unknown", amount: tx.amount };
-      }
-
-      // subtract participant shares
-      tx.splitDetails.forEach((s) => {
-        const memberKey = s.userId?.toString() || s.email;
-
-        if (balances[memberKey] !== undefined) {
-          balances[memberKey] -= Number(s.shareAmount);
-        } else {
-          balances[memberKey] = -Number(s.shareAmount);
-        }
-      });
-    });
-
-    // 5. Separate creditors & debtors
+    const { balances, totalPaid, needsReview } = ledger(group, transactions);
+    if (needsReview) return res.status(409).json({ message: 'Review group expenses with mismatched shares before settling' });
     const creditors = [];
     const debtors = [];
 
     Object.entries(balances).forEach(([user, amt]) => {
-      if (amt > 0.01) creditors.push({ user, amt });
-      else if (amt < -0.01) debtors.push({ user, amt: Math.abs(amt) });
+      if (amt > 0) creditors.push({ user, amt });
+      else if (amt < 0) debtors.push({ user, amt: Math.abs(amt) });
     });
 
     // sort for greedy settlement
@@ -193,20 +156,20 @@ exports.getGroupSummary = async (req, res) => {
             findMember(creditor.user)?.userId?.firstName ||
             findMember(creditor.user)?.email || "Unknown",
         },
-        amount: settledAmt,
+        amount: settledAmt / 100,
       });
 
       debtor.amt -= settledAmt;
       creditor.amt -= settledAmt;
 
       // move pointer if settled
-      if (debtor.amt < 0.01) dPointer++;
-      if (creditor.amt < 0.01) cPointer++;
+      if (debtor.amt === 0) dPointer++;
+      if (creditor.amt === 0) cPointer++;
     }
 
     res.json({
-      rawBalances: balances,
-      totalPaid: Object.values(totalPaid),
+      rawBalances: Object.fromEntries(Object.entries(balances).map(([id, n]) => [id, n / 100])),
+      totalPaid,
       settlements,
     });
   } catch (err) {
@@ -220,21 +183,16 @@ exports.settleUp = async (req, res) => {
     const { groupId } = req.params;
     const { id, from, to, amount } = req.body;
 
-    let categoryId = null;
-    const category = await Category.find({ name: "Settlement" });
-    if (!category || category.length === 0) {
-      const ctx = await Category.create({
-        userId: from,
-        type: "Expense",
-        name: "Settlement",
-        group: "Annual/Irregular",
-      });
-      categoryId = ctx._id;
-    } else {
-      categoryId = category[0]?._id;
-    }
+    const group = await Group.findById(groupId);
+    if (!group || from !== String(req.user.id) || !active(group, from))
+      return res.status(403).json({ message: 'Only the paying member can settle' });
+    if (!active(group, to) || from === to || !paise(amount))
+      return res.status(400).json({ message: 'Invalid settlement' });
+    const { balances, needsReview } = ledger(group, await Transaction.find({ groupId }));
+    if (needsReview) return res.status(409).json({ message: 'Review mismatched shares first' });
+    if (paise(amount) > Math.min(-balances[from], balances[to]))
+      return res.status(400).json({ message: 'Settlement exceeds outstanding balance' });
 
-    // Create a transaction representing settlement
     const tx = await Transaction.create({
       id,
       userId: req.user.id, // creator
@@ -242,13 +200,11 @@ exports.settleUp = async (req, res) => {
       groupId,
       amount,
       category: "Settlement",
-      categoryId,
+      kind: 'settlement',
       date: new Date().toISOString().split("T")[0],
       notes: `Settlement between members`,
       splitDetails: [{ userId: to, shareAmount: amount }],
     });
-
-    res.json(tx);
 
     await GroupActivity.create({
       groupId,
@@ -256,6 +212,7 @@ exports.settleUp = async (req, res) => {
       actorId: from,
       data: { to, amount },
     });
+    res.json(tx);
   } catch (err) {
     console.error(err);
     res.status(500).json({ message: err.message });

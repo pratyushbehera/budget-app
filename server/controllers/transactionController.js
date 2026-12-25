@@ -1,3 +1,5 @@
+const { personalTransactions } = require('../utils/personalTransactions');
+const { active, splitError, isSettlement } = require('../utils/groupLedger');
 const { Transaction } = require("../models/Budget");
 const Group = require("../models/Group");
 const GroupActivity = require("../models/GroupActivity");
@@ -7,19 +9,7 @@ exports.getTransactions = async (req, res) => {
     const { month, limit, startDate, endDate } = req.query;
     const userId = req.user.id;
 
-    // Base filter using new paidBy logic
-    const filter = {
-      $or: [
-        { paidBy: userId }, // new group transactions
-        {
-          $and: [
-            { paidBy: { $exists: false } }, // backward compatibility
-            { userId: userId }, // old normal transactions
-          ],
-        },
-      ],
-    };
-
+    const filter = {};
     if (startDate && endDate) {
       filter.date = {
         $gte: startDate,
@@ -36,10 +26,7 @@ exports.getTransactions = async (req, res) => {
       };
     }
 
-    const query = Transaction.find(filter).sort({ date: -1 });
-    if (limit) query.limit(Number(limit));
-
-    const transactions = await query.exec();
+    const transactions = await personalTransactions(userId, filter.date, limit);
     res.json(transactions);
   } catch (err) {
     res.status(500).json({ message: err.message });
@@ -68,48 +55,24 @@ exports.addTransaction = async (req, res) => {
         return res.status(400).json({ message: "Invalid groupId" });
       }
 
-      // Check logged user is inside the group
-      const isMember = group.members.some(
-        (m) => m.userId?.toString() === req.user.id.toString()
-      );
-      if (!isMember) {
-        return res
-          .status(403)
-          .json({ message: "You are not part of this group" });
-      }
-
-      // Validate split details (if provided)
-      if (splitDetails.length > 0) {
-        const groupEmails = group.members.map((m) => m.email);
-        const groupUserIds = group.members.map((m) => m.userId?.toString());
-
-        for (const s of splitDetails) {
-          const validByEmail = s.email && groupEmails.includes(s.email);
-          const validById =
-            s.userId && groupUserIds.includes(s.userId.toString());
-
-          if (!validByEmail && !validById) {
-            return res.status(400).json({
-              message: `Split entry not in group: ${s.email || s.userId}`,
-            });
-          }
-        }
-      }
+      if (!active(group, req.user.id)) return res.status(403).json({ message: 'Not an active member' });
+      const message = splitError(group, paidBy ?? req.user.id, amount, splitDetails);
+      if (message) return res.status(400).json({ message });
     }
 
-    // ---------- CREATE NORMAL OR GROUP TRANSACTION ----------
-    const payer = paidBy || req.user.id;
+    const payer = groupId ? paidBy ?? req.user.id : req.user.id;
     const transaction = new Transaction({
       id,
       userId: req.user.id,
       paidBy: payer,
       date,
-      category,
-      categoryId,
+      category: groupId ? 'Group expense' : category,
+      categoryId: groupId ? undefined : categoryId,
+      kind: groupId ? 'expense' : undefined,
       amount,
       notes,
       groupId: groupId || null,
-      splitDetails,
+      splitDetails: groupId ? splitDetails : [],
     });
 
     const saved = await transaction.save();
@@ -146,6 +109,8 @@ exports.deleteTransaction = async (req, res) => {
       return res.status(404).json({ message: "Transaction not found" });
     }
 
+    if (isSettlement(transaction)) return res.status(400).json({ message: 'Settlement is not an expense' });
+
     // Permission check
     const canDelete =
       transaction.paidBy?.toString() === req.user.id ||
@@ -155,6 +120,10 @@ exports.deleteTransaction = async (req, res) => {
       return res.status(403).json({ message: "Not allowed to delete" });
     }
 
+    if (transaction.groupId) {
+      const group = await Group.findById(transaction.groupId);
+      if (!group || !active(group, req.user.id)) return res.status(403).json({ message: 'Not an active member' });
+    }
     // Perform deletion
     await Transaction.deleteOne({ id });
 
@@ -213,6 +182,8 @@ exports.editTransaction = async (req, res) => {
       return res.status(404).json({ message: "Transaction not found" });
     }
 
+    if (isSettlement(transaction)) return res.status(400).json({ message: 'Settlement is not an expense' });
+
     // Permission check (same logic as delete)
     const canEdit =
       transaction.paidBy?.toString() === req.user.id ||
@@ -241,14 +212,15 @@ exports.editTransaction = async (req, res) => {
       const group = await Group.findById(newGroupId);
       if (!group) return res.status(400).json({ message: "Invalid groupId" });
 
-      const isMember = group.members.some(
-        (m) => m.userId?.toString() === req.user.id
-      );
-      if (!isMember)
-        return res
-          .status(403)
-          .json({ message: "You are not part of this group" });
+      if (!active(group, req.user.id)) return res.status(403).json({ message: 'Not an active member' });
+      const message = splitError(group,
+        paidBy === undefined ? transaction.paidBy || transaction.userId : paidBy,
+        amount === undefined ? transaction.amount : amount,
+        splitDetails === undefined ? transaction.splitDetails : splitDetails);
+      if (message) return res.status(400).json({ message });
     }
+    if (oldGroupId && newGroupId !== oldGroupId)
+      return res.status(400).json({ message: 'Cannot move a shared expense' });
 
     // ---------- Track changed fields for activity ----------
     const changes = {};
@@ -277,6 +249,14 @@ exports.editTransaction = async (req, res) => {
     if (paidBy !== undefined) transaction.paidBy = paidBy;
     if (splitDetails !== undefined) transaction.splitDetails = splitDetails;
 
+    if (newGroupId) {
+      transaction.kind = 'expense';
+      transaction.category = 'Group expense';
+      transaction.categoryId = undefined;
+    } else {
+      transaction.paidBy = req.user.id;
+      transaction.splitDetails = [];
+    }
     const updated = await transaction.save();
 
     // ---------- LOG ACTIVITY (only if group exists now or before) ----------

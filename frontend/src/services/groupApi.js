@@ -76,8 +76,8 @@ export const useSettleUp = (groupId) => {
       api.post(`/api/groups/${groupId}/settle`, settlements),
 
     onSuccess: () => {
-      qc.invalidateQueries(["group-summary", groupId]);
-      qc.invalidateQueries(["group-transactions", groupId]);
+      qc.invalidateQueries({ queryKey: ["group", groupId] });
+      qc.invalidateQueries({ queryKey: ["group-activity", groupId] });
     },
   });
 };

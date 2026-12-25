@@ -1,3 +1,5 @@
+> Historical baseline at cc19440. The scripts now check the fixes. See [Phase 1](PHASE-1.md) for current behavior and migration checks.
+
 # FinPal Phase 0 • main cc19440
 
 Scope covers group entry, allocation, payer attribution and settlement. The probes use synthetic users only. No production connection, migration or application edits. No physical phone, installed PWA, live authentication, MongoDB persistence or offline sync was tested. Edit, delete, invite acceptance and legacy record reconciliation remain to be verified.

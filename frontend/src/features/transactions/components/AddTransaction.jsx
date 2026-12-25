@@ -21,7 +21,10 @@ import Typography from "@/shared/system/Typography";
 
 const transactionSchema = yup.object().shape({
   date: yup.string().required("Date is required"),
-  categoryId: yup.string().required("Category is required"),
+  categoryId: yup.string().nullable().when("groupId", {
+    is: (groupId) => !groupId,
+    then: (schema) => schema.required("Category is required"),
+  }),
   amount: yup
     .number()
     .typeError("Amount must be a number")
@@ -33,10 +36,10 @@ const transactionSchema = yup.object().shape({
 export const AddTransaction = ({ onClose, groupId: defaultGroupId }) => {
   const { user: currentUser } = useSelector((s) => s.auth);
   const { category: categoryList, loading: isCatLoading } = useSelector(
-    (s) => s.category
+    (s) => s.category,
   );
   const { groups = [], loading: isGroupLoading } = useSelector(
-    (s) => s.group || {}
+    (s) => s.group || {},
   );
 
   const [isRecurring, setIsRecurring] = useState(false);
@@ -125,8 +128,8 @@ export const AddTransaction = ({ onClose, groupId: defaultGroupId }) => {
     if (isRecurring) {
       await addRecurringRule(
         {
-          title: categoryList.find((c) => c._id === data.categoryId)?.name,
-          type: categoryList
+          title: data.groupId ? data.notes || "Group expense" : categoryList.find((c) => c._id === data.categoryId)?.name,
+          type: data.groupId ? "expense" : categoryList
             .find((c) => c._id === data.categoryId)
             ?.type.toLowerCase(),
           amount: data.amount,
@@ -135,6 +138,8 @@ export const AddTransaction = ({ onClose, groupId: defaultGroupId }) => {
           frequency,
           startDate: data.date,
           groupId: data.groupId || null,
+          paidBy: transaction.paidBy,
+          splitDetails: transaction.splitDetails,
         },
         {
           onSuccess: () => {
@@ -156,7 +161,7 @@ export const AddTransaction = ({ onClose, groupId: defaultGroupId }) => {
 
             onClose();
           },
-        }
+        },
       );
 
       return;
@@ -180,7 +185,7 @@ export const AddTransaction = ({ onClose, groupId: defaultGroupId }) => {
               title: "Error",
               message: err?.message || "Failed to add transaction.",
             }),
-        }
+        },
       );
     } catch (err) {
       addToast({
@@ -215,7 +220,7 @@ export const AddTransaction = ({ onClose, groupId: defaultGroupId }) => {
                     error={errors?.date?.message}
                     {...register("date")}
                   />
-                  <Select
+                  {!formValues.groupId && (<Select
                     label="Category"
                     required
                     placeholder="Select a category"
@@ -225,7 +230,7 @@ export const AddTransaction = ({ onClose, groupId: defaultGroupId }) => {
                     }))}
                     error={errors?.categoryId?.message}
                     {...register("categoryId")}
-                  />
+                  />)}
                 </div>
                 <Input
                   label="Amount"
@@ -249,12 +254,12 @@ export const AddTransaction = ({ onClose, groupId: defaultGroupId }) => {
               </div>
 
               {/* Group section (separate card) */}
-              <GroupSection
+              {!defaultGroupId && (<GroupSection
                 groups={groups}
                 form={formValues}
                 updateFormField={updateFormField}
-                disabled={!!defaultGroupId}
-              />
+                disabled={false}
+              />)}
 
               {/* Split section (only when group exists) */}
               {formValues.groupId && selectedGroup && (

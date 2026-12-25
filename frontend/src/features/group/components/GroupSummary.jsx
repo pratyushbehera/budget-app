@@ -11,8 +11,8 @@ import Button from "@/shared/system/Button";
 const GroupSummary = ({ group, groupId }) => {
   const { addToast } = useToast();
   const { user } = useSelector((state) => state.auth);
-  const { data: summary, isLoading } = useGroupSummary(groupId);
-  const { mutate: settleUp } = useSettleUp(groupId);
+  const { data: summary, isLoading, error } = useGroupSummary(groupId);
+  const { mutate: settleUp, isPending } = useSettleUp(groupId);
 
   const getMemberName = (userId) => {
     const m = group.members.find((x) => x.userId?._id === userId);
@@ -28,7 +28,11 @@ const GroupSummary = ({ group, groupId }) => {
       </div>
     );
 
-  if (!summary?.settlements?.length)
+  if (error || !summary) {
+    return <p role="alert">{error?.message || "Group balances unavailable"}</p>;
+  }
+
+  if (!summary.settlements.length)
     return (
       <div
         className="relative overflow-hidden rounded-[2.5rem] p-10 text-white shadow-2xl shadow-emerald-500/20 
@@ -71,6 +75,7 @@ const GroupSummary = ({ group, groupId }) => {
     );
 
   const handleSettle = (from, to, amount) => {
+    if (isPending) return;
     settleUp(
       { settlements: { id: uid(), from, to, amount } },
       {
@@ -88,27 +93,23 @@ const GroupSummary = ({ group, groupId }) => {
             message: "Balances settled successfully.",
           });
         },
-      }
+      },
     );
   };
 
-  const yourBalance = summary?.settlements?.reduce((acc, s) => {
-    if (s.from.id === user._id) return acc - s.amount;
-    if (s.to.id === user._id) return acc + s.amount;
-    return acc;
-  }, 0);
+  const yourBalance = summary.rawBalances[user._id] ?? 0;
 
   return (
     <div className="space-y-6">
       <div
         className={`rounded-[2.5rem] p-8 text-white shadow-2xl transition-all duration-500 hover:scale-[1.02]
         ${
-          yourBalance === 0
-            ? "bg-gradient-to-br from-indigo-500 to-blue-600 shadow-indigo-500/20"
-            : yourBalance < 0
-            ? "bg-gradient-to-br from-rose-500 to-pink-600 shadow-rose-500/20"
-            : "bg-gradient-to-br from-emerald-500 to-teal-600 shadow-emerald-500/20"
-        }`}
+    yourBalance === 0
+      ? "bg-gradient-to-br from-indigo-500 to-blue-600 shadow-indigo-500/20"
+      : yourBalance < 0
+        ? "bg-gradient-to-br from-rose-500 to-pink-600 shadow-rose-500/20"
+        : "bg-gradient-to-br from-emerald-500 to-teal-600 shadow-emerald-500/20"
+    }`}
       >
         <div className="flex justify-between items-start">
           <div className="space-y-1">
@@ -182,12 +183,12 @@ const GroupSummary = ({ group, groupId }) => {
       </div>
 
       <div className="space-y-4">
-        {summary?.settlements.map((s, idx) => {
+        {summary?.settlements.map((s) => {
           const isYouOwe = s.from.id === user._id;
 
           return (
             <motion.div
-              key={idx}
+              key={`${s.from.id}-${s.to.id}`}
               drag="x"
               dragConstraints={{ left: 0, right: 0 }}
               onDragEnd={(e, info) => {
@@ -209,7 +210,7 @@ const GroupSummary = ({ group, groupId }) => {
               <div className="flex items-center gap-4">
                 <div className="relative">
                   <AvatarBubble
-                    email={s.from.to}
+                    email={s.from.id}
                     name={getMemberName(s.from.id)}
                   />
                   <div
@@ -223,7 +224,7 @@ const GroupSummary = ({ group, groupId }) => {
                   <p className="text-lg font-black text-gray-900 dark:text-white tracking-tight leading-tight">
                     {isYouOwe
                       ? `You pay ${getMemberName(s.to.id)}`
-                      : `${getMemberName(s.from.id)} pays You`}
+                      : `${getMemberName(s.from.id)} pays ${s.to.id === user._id ? "You" : getMemberName(s.to.id)}`}
                   </p>
                   <p className="text-sm font-bold text-gray-400 dark:text-gray-500 uppercase tracking-widest mt-1">
                     Pending Settlement
@@ -244,6 +245,7 @@ const GroupSummary = ({ group, groupId }) => {
                   <Button
                     size="icon-sm"
                     variant="ghost"
+                    disabled={isPending}
                     onClick={() => handleSettle(s.from.id, s.to.id, s.amount)}
                     className="hover:text-primary-500"
                   >

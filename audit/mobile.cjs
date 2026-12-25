@@ -21,6 +21,7 @@ const fixtures = {
     const page = await browser.newPage({viewport:{width:360,height:740},isMobile:true,hasTouch:true,serviceWorkers:"block"});
     page.setDefaultTimeout(5000);
     await page.addInitScript(() => localStorage.setItem("auth-token","fixture"));
+    const assert = require("node:assert/strict");
     await page.route("**/*",route => {
       const url = new URL(route.request().url());
       if(url.origin !== origin) return route.abort();
@@ -32,17 +33,14 @@ const fixtures = {
     await page.getByText("Add Transaction",{exact:true}).first().click();
     const amount = page.locator("#amount");
     await amount.fill("100");
-    const warning = page.getByText(/Split total .*must equal/);
-    await warning.waitFor();
-    console.log(await warning.textContent());
-    const equal = page.getByRole("button",{name:/^equal$/i});
-    await page.waitForTimeout(500); // let the drawer finish opening before measuring
-    console.log("Equal",await equal.boundingBox(),"Save",await page.getByRole("button",{name:"Save",exact:true}).boundingBox());
-    if (process.env.CAPTURE) await page.screenshot({path:"entry.png"});
-    await equal.scrollIntoViewIfNeeded();
-    if (process.env.CAPTURE) await page.screenshot({path:"split.png"});
-    await amount.fill("1500");
-    await warning.waitFor({state:"hidden"});
-    console.log("No split warning for 1500");
+    await page.locator("select[name=paidBy]").selectOption(users[1]._id);
+    await page.getByText("₹33.34",{exact:true}).waitFor();
+    const posted = page.waitForRequest(r => r.url() === origin+"/api/transactions" && r.method() === "POST");
+    await page.getByRole("button",{name:"Save",exact:true}).click();
+    const body = (await posted).postDataJSON();
+    assert.equal(body.paidBy,users[1]._id);
+    assert.equal(body.groupId,group._id);
+    assert.deepEqual(body.splitDetails.map(s => s.shareAmount),[33.34,33.33,33.33]);
+    console.log("PASS mobile group expense, second payer and exact shares");
   } finally { await browser.close(); }
 })();

@@ -1,5 +1,11 @@
-const { Transaction, Plan } = require("../models/Budget");
+const { personalTransactions } = require('../utils/personalTransactions');
+const { Plan } = require('../models/Budget');
 const Category = require("../models/Category");
+
+// Accumulate currency at paise precision, including mixed personal and shared rows.
+function addMoney(total, amount) {
+  return (Math.round(total * 100) + Math.round(amount * 100)) / 100;
+}
 
 exports.getDashboard = async (req, res) => {
   try {
@@ -31,21 +37,9 @@ exports.getDashboard = async (req, res) => {
 
     // Fetch transactions, categories, and plan in parallel
     const [transactions, categories, plan] = await Promise.all([
-      Transaction.find({
-        $or: [
-          { paidBy: userId }, // new group-based expenses
-          {
-            $and: [
-              // backward compatibility
-              { paidBy: { $exists: false } },
-              { userId: userId },
-            ],
-          },
-        ],
-        date: {
+      personalTransactions(userId, {
           $gte: startDateISO,
           $lt: endDateISO,
-        },
       }),
       Category.find({ userId }),
       Plan.findOne({ userId }),
@@ -65,28 +59,28 @@ exports.getDashboard = async (req, res) => {
     // Split into income and expense
     const incomeTxns = transactions.filter((t) => {
       let categoryId = t.categoryId;
-      if (!categoryId)
+      if (!categoryId && !t.groupId)
         categoryId = categories.find((c) => c.name === t.category)?._id;
       return catMap[categoryId]?.type === "Income";
     });
 
     const expenseTxns = transactions.filter((t) => {
       let categoryId = t.categoryId;
-      if (!categoryId)
+      if (!categoryId && !t.groupId)
         categoryId = categories.find((c) => c.name === t.category)?._id;
-      return catMap[categoryId]?.type === "Expense";
+      return !!t.groupId || catMap[categoryId]?.type === 'Expense';
     });
 
-    const totalIncome = incomeTxns.reduce((sum, t) => sum + t.amount, 0);
-    const totalExpense = expenseTxns.reduce((sum, t) => sum + t.amount, 0);
-    const savings = totalIncome - totalExpense;
+    const totalIncome = incomeTxns.reduce((sum, t) => addMoney(sum, t.amount), 0);
+    const totalExpense = expenseTxns.reduce((sum, t) => addMoney(sum, t.amount), 0);
+    const savings = addMoney(totalIncome, -totalExpense);
 
     // Group by category
     const categorySpend = {};
     expenseTxns.forEach((t) => {
       const catName =
         catMap[t.categoryId]?.name || t.category || "Uncategorized";
-      categorySpend[catName] = (categorySpend[catName] || 0) + t.amount;
+      categorySpend[catName] = addMoney(categorySpend[catName] || 0, t.amount);
     });
 
     const topCategory = Object.entries(categorySpend).sort(
@@ -127,17 +121,9 @@ exports.getDashboard = async (req, res) => {
     const startRolling = new Date(endRef);
     startRolling.setMonth(startRolling.getMonth() - 12); // go back 12 months from end of selection
 
-    const rollingTxns = await Transaction.find({
-      $or: [
-        { paidBy: userId },
-        {
-          $and: [{ paidBy: { $exists: false } }, { userId: userId }],
-        },
-      ],
-      date: {
+    const rollingTxns = await personalTransactions(userId, {
         $gte: startRolling.toISOString().split("T")[0],
         $lt: endRef.toISOString().split("T")[0],
-      },
     });
 
     const monthlySpend = Array(12).fill(0);
@@ -153,7 +139,7 @@ exports.getDashboard = async (req, res) => {
 
     rollingTxns.forEach((t) => {
       let categoryId = t.categoryId;
-      if (!categoryId) {
+      if (!categoryId && !t.groupId) {
         categoryId = categories.find((c) => c.name === t.category)?._id;
       }
 
@@ -164,11 +150,11 @@ exports.getDashboard = async (req, res) => {
       if (idx < 0 || idx > 11) return; // safety guard
 
       if (type === "Expense") {
-        monthlySpend[idx] += t.amount;
+        monthlySpend[idx] = addMoney(monthlySpend[idx], t.amount);
       }
 
       if (type === "Income") {
-        monthlyIncome[idx] += t.amount;
+        monthlyIncome[idx] = addMoney(monthlyIncome[idx], t.amount);
       }
     });
 
@@ -192,17 +178,9 @@ exports.getDashboard = async (req, res) => {
     const prevYearEnd = new Date(prevYearStart);
     prevYearEnd.setMonth(prevYearEnd.getMonth() + 1);
 
-    const prevYearTxns = await Transaction.find({
-      $or: [
-        { paidBy: userId },
-        {
-          $and: [{ paidBy: { $exists: false } }, { userId: userId }],
-        },
-      ],
-      date: {
+    const prevYearTxns = await personalTransactions(userId, {
         $gte: prevYearStart.toISOString().split("T")[0],
         $lt: prevYearEnd.toISOString().split("T")[0],
-      },
     });
 
     let prevYearSpend = 0;
@@ -210,13 +188,13 @@ exports.getDashboard = async (req, res) => {
 
     prevYearTxns.forEach((t) => {
       let categoryId = t.categoryId;
-      if (!categoryId)
+      if (!categoryId && !t.groupId)
         categoryId = categories.find((c) => c.name === t.category)?._id;
 
-      const type = catMap[categoryId]?.type;
+      const type = t.groupId ? 'Expense' : catMap[categoryId]?.type;
 
-      if (type === "Expense") prevYearSpend += t.amount;
-      if (type === "Income") prevYearIncome += t.amount;
+      if (type === 'Expense') prevYearSpend = addMoney(prevYearSpend, t.amount);
+      if (type === 'Income') prevYearIncome = addMoney(prevYearIncome, t.amount);
     });
 
     const calcYoY = (current, previous) => {
