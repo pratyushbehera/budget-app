@@ -7,8 +7,7 @@ import CreateGroupModal from "../features/group/components/CreateGroup";
 import Tab from "../shared/components/Tab";
 import { LoadingPage } from "../shared/components/LoadingPage";
 import Button from "@/shared/system/Button";
-import Typography from "@/shared/system/Typography";
-import PageHeading from "../shared/components/PageHeading";
+
 
 const GroupsPage = () => {
   const { user } = useSelector((s) => s.auth);
@@ -34,21 +33,11 @@ const GroupsPage = () => {
   const memberGroups = acceptedGroups.filter((g) => g.createdBy !== user?._id);
 
   return (
-    <div className="min-h-screen max-w-7xl mx-auto py-12 px-4 sm:px-6 lg:px-8 space-y-12">
-      {/* Header Section */}
-      <div className="flex flex-col md:flex-row md:items-end justify-between gap-8 animate-fade-in">
-        <PageHeading
-          title="Money Groups"
-          subtitle="Manage your shared budgets and invites"
-        />
-        <Button
-          size="md"
-          leftIcon={<Plus size={20} strokeWidth={2} />}
-          onClick={() => setShowCreate(true)}
-        >
-          New Group
-        </Button>
-      </div>
+    <div className="min-h-screen max-w-7xl mx-auto py-12 px-4 sm:px-6 lg:px-8 space-y-6">
+      <div className="fp-ui"><div className="heading">
+        <h1>Money Groups</h1>
+        <button onClick={() => setShowCreate(true)}><Plus />New group</button>
+      </div></div>
 
       {/* PENDING INVITES */}
       {pendingGroups.length > 0 && (
@@ -98,7 +87,7 @@ const GroupsPage = () => {
                     >
                       Decline
                     </Button>
-                    <Button onClick={() => acceptInvite.mutate(g._id)} sie="sm">
+                    <Button onClick={() => acceptInvite.mutate(g._id)} size="sm">
                       Accept
                     </Button>
                   </div>
@@ -110,7 +99,7 @@ const GroupsPage = () => {
       )}
 
       {/* Main Content Sections */}
-      <div className="space-y-8">
+      <div className="space-y-5">
         <div className="flex items-center justify-between">
           <Tab
             active={activeTab}
@@ -125,7 +114,7 @@ const GroupsPage = () => {
         <section className="animate-fade-in">
           {activeTab === "owner" ? (
             createdGroups.length === 0 ? (
-              <div className="flex flex-col items-center justify-center p-16 bg-gray-50 dark:bg-gray-900/20 rounded-[3rem] border-2 border-dashed border-gray-200 dark:border-gray-800 text-center">
+              <div className="flex flex-col items-center justify-center p-7 bg-gray-50 dark:bg-gray-900/20 rounded-[3rem] border-2 border-dashed border-gray-200 dark:border-gray-800 text-center">
                 <p className="text-xl font-bold text-gray-400">
                   You haven&apos;t created any groups yet.
                 </p>
@@ -138,7 +127,7 @@ const GroupsPage = () => {
               </div>
             )
           ) : memberGroups.length === 0 ? (
-            <div className="flex flex-col items-center justify-center p-16 bg-gray-50 dark:bg-gray-900/20 rounded-[3rem] border-2 border-dashed border-gray-200 dark:border-gray-800 text-center">
+            <div className="flex flex-col items-center justify-center p-7 bg-gray-50 dark:bg-gray-900/20 rounded-[3rem] border-2 border-dashed border-gray-200 dark:border-gray-800 text-center">
               <p className="text-xl font-bold text-gray-400">
                 You haven&apos;t joined any groups yet.
               </p>

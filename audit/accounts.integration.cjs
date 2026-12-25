@@ -139,6 +139,12 @@ async function run() {
     assert.equal(await Transaction.countDocuments({recurringInstanceId:instance.id}),1);
     assert.equal((await RecurringInstance.findById(instance.id)).status,'approved');
     console.log('PASS recurring approval charged once');
+    if (process.env.CHECK_BROWSER === '1') {
+      const user = await User.create({firstName:'Sam',lastName:'Example',
+        email:'sam@example.test',password:randomUUID(),isVerified:true});
+      await require('./ledger-browser.cjs')({app,server,user,friends:users,
+        token:jwt.sign({id:user.id},process.env.JWT_SECRET)});
+    }
   } finally {
     if (server) server.close();
     await mongoose.disconnect();

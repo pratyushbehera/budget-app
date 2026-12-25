@@ -6,7 +6,7 @@ import InviteMemberModal from "./InviteMember";
 import { AddTransaction } from "../../transactions/components/AddTransaction";
 
 import Button from "@/shared/system/Button";
-import PageHeading from "../../../shared/components/PageHeading";
+
 
 const GroupHeader = ({ group, isAdmin }) => {
   const [editGroup, setEditGroup] = useState(false);
@@ -16,11 +16,10 @@ const GroupHeader = ({ group, isAdmin }) => {
   const [showAddModal, setShowAddModal] = useState(false);
 
   return (
-    <div className="flex flex-col md:flex-row md:items-end justify-between gap-8 animate-fade-in">
-      <PageHeading
-        title={group.name}
-        subtitle={group.description || "Shared budget and expenses"}
-      />
+    <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
+      <div className="fp-ui min-w-0"><h1 className="break-words">{group.name}</h1>
+        {group.description && <p>{group.description}</p>}
+      </div>
 
       <div className="flex flex-wrap gap-3 items-center">
         {isAdmin && (
@@ -47,7 +46,7 @@ const GroupHeader = ({ group, isAdmin }) => {
               size="icon-sm"
               variant="ghost"
               className="hover:text-rose-500"
-              onClick={() => deleteGroup.mutate()}
+              onClick={() => { if (window.confirm("Delete this group?")) deleteGroup.mutate(); }}
               title="Delete group"
             >
               <Trash2 size={20} strokeWidth={2.5} />
@@ -68,7 +67,7 @@ const GroupHeader = ({ group, isAdmin }) => {
         <Button
           size="md"
           variant="primary"
-          className="btn-primary flex items-center gap-3 group px-8"
+          className="btn-primary flex items-center gap-3 group px-4"
           onClick={() => setShowAddModal(true)}
         >
           <Plus

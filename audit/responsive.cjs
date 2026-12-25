@@ -1,0 +1,104 @@
+// Run with Playwright and Chromium against the local production preview.
+const { chromium } = require("playwright");
+const origin = "http://127.0.0.1:4173";
+const users = ["Alex","Rahul","Priya"].map((firstName,i) => ({
+  firstName, _id:String(i+1).padStart(24,"0"),email:firstName+"@example.test",isVerified:true
+}));
+const group = {
+  _id:"000000000000000000000004",name:"Goa Trip",createdBy:users[0]._id,
+  members:users.map(userId => ({userId,email:userId.email,status:"accepted"}))
+};
+const fixtures = {
+  "/api/auth/me":users[0],
+  "/api/categories":[{_id:"000000000000000000000005",name:"Dinner",type:"Expense",group:"Wants"}],
+  "/api/groups":[group],
+  ["/api/groups/"+group._id]:group,
+  ["/api/groups/"+group._id+"/summary"]:{rawBalances:{},settlements:[],totalPaid:[]}
+};
+const assert = require("node:assert/strict");
+const cats = ["Eating out","Travel","Shopping","Salary"].map((name,i)=>({
+  _id:"cat"+i,name,type:i===3?"Income":"Expense",group:"Needs",
+}));
+Object.assign(fixtures,{
+  "/api/categories":cats,
+  "/api/v1/accounts":{accounts:[
+    {_id:"bank",type:"bank",name:"HDFC Bank",balancePaise:4704500,openingPaise:500000,isDefault:true},
+    {_id:"cash",type:"cash",name:"Cash",balancePaise:225500,openingPaise:250000}
+  ]},
+  "/api/dashboard":{overview:{totalExpense:23200,totalIncome:65000,savings:41800,topCategory:"Eating out"}},
+  "/api/plans":{"Eating out":20000,Travel:10000,Shopping:10000},
+  "/api/transactions":["Dinner at Olive","Cab","Salary","Groceries","Train"].map((notes,i)=>({
+    id:String(i),_id:String(i),date:"2026-09-04",notes,categoryId:cats[[0,1,3,2,1][i]]._id,
+    category:cats[[0,1,3,2,1][i]].name,accountId:i===1?"cash":"bank",amount:[850,245,65000,2105,20000][i],
+  })),
+});
+(async()=>{
+ const browser=await chromium.launch({executablePath:process.env.CHROMIUM||"/usr/bin/chromium"});
+ try {
+  const page=await browser.newPage({viewport:{width:390,height:844},serviceWorkers:"block",reducedMotion:"reduce"});
+  page.setDefaultTimeout(7000);
+  await page.addInitScript(()=>{localStorage.setItem("auth-token","test");localStorage.setItem("app-theme","dark");});
+  const errors=[];
+  page.on("pageerror",e=>{console.error(e.message);errors.push(e.message)});
+  const writes=[];
+  await page.route("**/*",route=>{
+    const req=route.request(), url=new URL(req.url());
+    if(url.origin!==origin)return route.abort();
+    if(!url.pathname.startsWith("/api/"))return route.continue();
+    if(req.method()==="POST")writes.push(req.postDataJSON());
+    return route.fulfill({json:fixtures[url.pathname]||[]});
+  });
+  const click=name=>page.getByRole("button",{name,exact:true}).click();
+  const capture=async name=>{
+    if(process.env.CAPTURE)await page.screenshot({path:process.env.CAPTURE+"/"+name+".png"});
+    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),name+" overflow");
+  };
+  await page.goto(origin+"/dashboard");
+  await page.getByText("₹16,800",{exact:true}).waitFor();
+  await page.getByText("Dinner at Olive").waitFor();
+  await capture("AppHome");
+  await click("Switch theme");
+  await capture("AppLight");
+  await click("Switch theme");
+  for(const width of [320,360,430,768,900,1280]){
+    await page.setViewportSize({width,height:800});
+    const dock=await page.locator("nav[aria-label=Main]").boundingBox();
+    assert.equal(dock.y<100,width>=900);
+    await capture("App"+width);
+  }
+  await click("Add");
+  await page.locator("#amount").fill("450");
+  await capture("AppDesktopEntry");
+  await page.setViewportSize({width:390,height:844});
+  await capture("AppEntry");
+  await click("Save expense");
+  await page.locator("dialog").waitFor({state:"hidden"});
+  assert.equal(writes[0].accountId,"bank");
+  assert.equal(writes[0].amount,450);
+  await click("Menu");
+  await click("Close");
+  await click("Activity");
+  await page.getByPlaceholder("Search history...").waitFor();
+  await capture("AppActivity");
+  await click("Plan");
+  await page.getByText("Budget Plan",{exact:true}).first().waitFor();
+  await capture("AppPlan");
+  await click("Groups");
+  await page.getByText("Money Groups").waitFor();
+  await capture("AppGroups");
+  await page.goto(origin+"/groups/"+group._id);
+  await page.getByText("Goa Trip",{exact:true}).first().waitFor();
+  await click("Add");
+  await page.locator("#amount").fill("100");
+  await page.locator("select[name=paidBy]").selectOption(users[1]._id);
+  await page.getByText("₹33.34",{exact:true}).waitFor();
+  await capture("AppGroupEntry");
+  await click("Save expense");
+  await page.locator("dialog").waitFor({state:"hidden"});
+  assert.equal(writes[1].paidBy,users[1]._id);
+  assert.equal(writes[1].accountId,undefined);
+  assert.deepEqual(writes[1].splitDetails.map(s=>s.shareAmount),[33.34,33.33,33.33]);
+  assert.deepEqual(errors,[]);
+  console.log("PASS responsive dashboard, themes, menu, routes and personal/group requests");
+ }finally{await browser.close();}
+})();

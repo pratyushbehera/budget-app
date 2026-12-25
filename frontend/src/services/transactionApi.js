@@ -34,10 +34,11 @@ export const useAddTransaction = () => {
   const queryClient = useQueryClient();
 
   return useMutation({
+    retry: false,
     mutationFn: ({ transaction }) => api.post("/api/transactions", transaction),
 
     onSuccess: () => {
-      for (const key of ["transactions", "dashboard", "group", "group-activity"]) {
+      for (const key of ["transactions", "dashboard", "accounts", "group", "group-activity"]) {
         queryClient.invalidateQueries({ queryKey: [key] });
       }
     },
@@ -55,7 +56,7 @@ export const useEditTransaction = () => {
       api.put(`/api/transactions/${id}`, updates),
 
     onSuccess: () => {
-      for (const key of ["transactions", "dashboard", "group", "group-activity"]) {
+      for (const key of ["transactions", "dashboard", "accounts", "group", "group-activity"]) {
         queryClient.invalidateQueries({ queryKey: [key] });
       }
     },
@@ -72,7 +73,7 @@ export const useDeleteTransaction = () => {
     mutationFn: (id) => api.del(`/api/transactions/${id}`),
 
     onSuccess: () => {
-      for (const key of ["transactions", "dashboard", "group", "group-activity"]) {
+      for (const key of ["transactions", "dashboard", "accounts", "group", "group-activity"]) {
         queryClient.invalidateQueries({ queryKey: [key] });
       }
     },

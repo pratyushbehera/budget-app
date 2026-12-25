@@ -1,258 +1,83 @@
 import { useState, useMemo } from "react";
+import { useNavigate, useOutletContext } from "react-router-dom";
+import { useSelector } from "react-redux";
 import { useTransaction } from "../services/transactionApi";
+import { useAccounts } from "../services/accountApi";
+import { useRecurringRules } from "../services/recurringApi";
 import { formatCurrency } from "../shared/utils/formatCurrency";
-import { Plus, Wallet, Search, CalendarDays } from "lucide-react";
-import { AddTransaction } from "../features/transactions/components/AddTransaction";
+import { isIncome } from "../shared/utils/isIncome";
+import { ActivityRow } from "../features/transactions/components/ActivityRow";
 import { EditTransaction } from "../features/transactions/components/EditTransaction";
 import { DeleteTransaction } from "../features/transactions/components/DeleteTransaction";
-import { useSelector } from "react-redux";
-import { LoadingPage } from "../shared/components/LoadingPage";
-import { TransactionItem } from "../features/transactions/components/TransactionItem";
-import { useRecurringRules } from "../services/recurringApi";
 import { RecurringDrawer } from "../features/recurring/components/RecurringDrawer";
 import { DateRangePicker } from "../shared/components/DateRangePicker";
-import Button from "@/shared/system/Button";
-import Input from "@/shared/system/FormField/Input";
-import Select from "@/shared/system/FormField/Select";
-import PageHeading from "../shared/components/PageHeading";
-import Typography from "@/shared/system/Typography";
+import { Sheet } from "../shared/components/Sheet";
 
 export default function TransactionPage() {
-  const { selectedMonth, startDate, endDate } = useSelector(
-    (state) => state.app
-  );
-  const { data, isLoading, error } = useTransaction({
-    month: selectedMonth,
-    startDate,
-    endDate,
-  });
-  const [showAddModal, setShowAddModal] = useState(false);
-  const [deleteTarget, setDeleteTarget] = useState(null);
-  const [editTx, setEditTx] = useState(null);
-  const [searchQuery, setSearchQuery] = useState("");
-  const [categoryFilter, setCategoryFilter] = useState("All");
-
-  const { data: recurringRules } = useRecurringRules();
-
-  const [isRecurringOpen, setIsRecurringOpen] = useState(false);
-
-  // ✅ Filtered transactions (search + category)
-  const filteredTransactions = useMemo(() => {
-    if (!data) return [];
-    return data.filter((tx) => {
-      const matchesSearch =
-        tx.category.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        (tx.notes &&
-          tx.notes.toLowerCase().includes(searchQuery.toLowerCase()));
-      const matchesCategory =
-        categoryFilter === "All" ||
-        tx.category.toLowerCase() === categoryFilter.toLowerCase();
-      return matchesSearch && matchesCategory;
+  const { selectedMonth: month, startDate, endDate } = useSelector(s => s.app);
+  const categories = useSelector(s => s.category.category) || [];
+  const { data: accounts = [] } = useAccounts();
+  const { data: rows = [], isLoading, error, refetch } = useTransaction({ month, startDate, endDate });
+  const { data: rules = [] } = useRecurringRules();
+  const { add } = useOutletContext();
+  const navigate = useNavigate();
+  const [query, search] = useState("");
+  const [category, filter] = useState("");
+  const [modal, setModal] = useState(null);
+  const [tx, setTx] = useState(null);
+  const close = () => setModal(null);
+  const filtered = useMemo(() => rows.filter(r =>
+    (!category || r.category === category) &&
+    (`${r.category  } ${  r.notes || ""}`).toLowerCase().includes(query.trim().toLowerCase()),
+  ), [rows, query, category]);
+  const byDay = useMemo(() => {
+    const map = new Map();
+    filtered.forEach(row => {
+      if (!map.has(row.date)) map.set(row.date, []);
+      map.get(row.date).push(row);
     });
-  }, [data, searchQuery, categoryFilter]);
+    return [...map];
+  }, [filtered]);
+  const hasFilter = category || query.trim();
 
-  // ✅ Group by date
-  const groupedTransactions = useMemo(() => {
-    return filteredTransactions.reduce((acc, tx) => {
-      const date = new Date(tx.date).toLocaleDateString("en-IN", {
-        day: "2-digit",
-        month: "short",
-        year: "numeric",
-      });
-      if (!acc[date]) acc[date] = [];
-      acc[date].push(tx);
-      return acc;
-    }, {});
-  }, [filteredTransactions]);
-
-  // 🔥 Summary should be based on filtered results
-  const summary = useMemo(() => {
-    if (!filteredTransactions) return { total: 0 };
-
-    let total = 0;
-
-    filteredTransactions.forEach((tx) => {
-      const isIncome =
-        tx.type?.toLowerCase() === "income" ||
-        ["salary", "bonus", "interest", "other income", "dividend"].includes(
-          tx.category.toLowerCase()
-        );
-
-      total += isIncome ? tx.amount : -tx.amount;
-    });
-
-    return { total };
-  }, [filteredTransactions]);
-
-  // Unique categories for filter dropdown
-  const categoryOptions = useMemo(() => {
-    const cats = new Set(data?.map((tx) => tx.category) || []);
-    return ["All", ...cats];
-  }, [data]);
-
-  const shouldShowSummary =
-    searchQuery.trim() !== "" || categoryFilter !== "All";
-
-  if (isLoading) return <LoadingPage page="transactions" />;
-  if (error) return <p>{error.message}</p>;
-
-  return (
-    <div className="min-h-screen max-w-7xl mx-auto py-8 sm:py-12 px-4 sm:px-6 lg:px-8">
-      <div className="space-y-8 sm:space-y-12">
-        {/* Header Section */}
-        <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 sm:gap-8">
-          {/* Page Header */}
-          <PageHeading
-            title="Transactions"
-            subtitle="Manage and track your financial flow"
-          />
-
-          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-4">
-            <DateRangePicker />
-
-            <div className="flex gap-3">
-              <Button
-                onClick={() => setIsRecurringOpen(true)}
-                variant="secondary"
-                className="uppercase tracking-widest leading-none"
-                leftIcon={<CalendarDays size={16} />}
-              >
-                Recurring
-              </Button>
-
-              <Button
-                onClick={() => setShowAddModal(true)}
-                className="uppercase tracking-widest leading-none"
-                leftIcon={<Plus size={16} strokeWidth={2} />}
-              >
-                Add New
-              </Button>
-            </div>
-          </div>
-        </div>
-
-        {/* Filters & Summary Row */}
-        <div className="flex flex-col gap-8">
-          {/* Search & Filter */}
-          <div className="flex flex-col md:flex-row gap-4">
-            <Input
-              type="text"
-              placeholder="Search history..."
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              leftIcon={<Search />}
-            />
-            <Select
-              value={categoryFilter}
-              placeholder="Select a category"
-              options={categoryOptions.map((cat) => ({
-                label: cat,
-                value: cat,
-              }))}
-              onChange={(e) => setCategoryFilter(e.target.value)}
-            />
-          </div>
-
-          {/* Mini Summary Card */}
-          {shouldShowSummary && (
-            <div className="bg-primary-500 rounded-3xl p-6 text-white shadow-2xl shadow-primary-500/20 flex items-center justify-between group overflow-hidden relative">
-              <div className="absolute -right-4 -bottom-4 opacity-10 group-hover:scale-110 transition-transform duration-500">
-                <Wallet size={120} strokeWidth={1} />
-              </div>
-              <div className="relative z-10">
-                <Typography
-                  variant="label"
-                  className="uppercase tracking-widest"
-                >
-                  Filtered Balance
-                </Typography>
-                <Typography
-                  className="tracking-tighter"
-                  variant="h3"
-                  role="contentinfo"
-                >
-                  {summary.total >= 0 ? "+" : "-"}
-                  {formatCurrency(Math.abs(summary.total))}
-                </Typography>
-
-                <Typography
-                  variant="caption"
-                  className="uppercase tracking-widest"
-                >
-                  {filteredTransactions.length} records found
-                </Typography>
-              </div>
-              <div className="w-12 h-12 rounded-2xl bg-white/20 backdrop-blur-md flex items-center justify-center relative z-10">
-                <Wallet className="w-6 h-6" />
-              </div>
-            </div>
-          )}
-        </div>
-
-        {/* Transaction List */}
-        {!filteredTransactions?.length ? (
-          <div className="flex flex-col items-center justify-center py-24 px-6 bg-gray-50 dark:bg-gray-900/50 rounded-[3rem] border-2 border-dashed border-gray-200 dark:border-gray-800 text-center animate-fade-in">
-            <div className="w-24 h-24 bg-white dark:bg-gray-800 rounded-4xl shadow-xl flex items-center justify-center mb-6 group-hover:scale-110 transition-transform">
-              <Wallet className="w-12 h-12 text-gray-300 dark:text-gray-600" />
-            </div>
-            <Typography variant="h4"> No History Found</Typography>
-            <Typography variant="subtitle1">
-              We couldn&apos;t find any transactions for the selected period or
-              filters.
-            </Typography>
-          </div>
-        ) : (
-          <div className="space-y-12">
-            {Object.entries(groupedTransactions).map(([date, txList]) => (
-              <div key={date} className="animate-fade-in">
-                <div className="flex items-center gap-4 mb-6 ml-2">
-                  <div className="h-px flex-1 bg-gray-200 dark:bg-gray-800"></div>
-                  <Typography
-                    variant="overline"
-                    className="uppercase tracking-[0.2em]"
-                  >
-                    {date}
-                  </Typography>
-                  <div className="h-px flex-1 bg-gray-200 dark:bg-gray-800"></div>
-                </div>
-
-                <div className="grid grid-cols-1 gap-4">
-                  {txList.map((tx) => (
-                    <TransactionItem
-                      key={tx._id}
-                      tx={tx}
-                      onEdit={(t) => setEditTx(t)}
-                      onDelete={(t) => setDeleteTarget(t)}
-                    />
-                  ))}
-                </div>
-              </div>
-            ))}
-          </div>
-        )}
-      </div>
-
-      <RecurringDrawer
-        open={isRecurringOpen}
-        onClose={() => setIsRecurringOpen(false)}
-        rules={recurringRules || []}
-      />
-
-      {/* Modals */}
-      {showAddModal && (
-        <AddTransaction onClose={() => setShowAddModal(false)} />
-      )}
-
-      {editTx && (
-        <EditTransaction transaction={editTx} onClose={() => setEditTx(null)} />
-      )}
-
-      {deleteTarget && (
-        <DeleteTransaction
-          transaction={deleteTarget}
-          onClose={() => setDeleteTarget(null)}
-        />
-      )}
+  return <>
+    <div className="fp-ui">
+      <div className="heading"><h1>Activity</h1><button onClick={() => setModal("rules")}>Recurring</button></div>
     </div>
-  );
+    <div className="fp-tools"><DateRangePicker /></div>
+    <div className="fp-ui">
+      <article className="activity">
+        <div className="fp-filters">
+          <input className="note" type="search" aria-label="Search activity" placeholder="Search history..." value={query} onChange={e => search(e.target.value)} />
+          <select aria-label="Filter category" value={category} onChange={e => filter(e.target.value)}>
+            <option value="">All categories</option>
+            {[...new Set(rows.map(r => r.category))].map(c => <option key={c}>{c}</option>)}
+          </select>
+        </div>
+        {hasFilter && <div className="heading"><small>Net {formatCurrency(filtered.reduce((sum, r) =>
+          sum + (isIncome(r, categories) ? 1 : -1) * Math.round(r.amount * 100), 0) / 100)} · {filtered.length} results</small>
+        <button onClick={() => { search(""); filter(""); }}>Clear filters</button></div>}
+        {isLoading ? <p>Loading activity…</p> : error ? <button onClick={() => refetch()}>Retry loading activity</button> :
+          !filtered.length && (hasFilter ? <p>No transactions match your filters.</p> :
+            <button className="row" onClick={add}>No activity this period. Add a transaction</button>)}
+        {byDay.map(([date, entries]) => <div key={date}>
+          <h2>{new Date(`${date  }T12:00:00`).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })}</h2>
+          {entries.map(row => <ActivityRow key={row.id} tx={row} accounts={accounts} categories={categories}
+            format={formatCurrency} onClick={item => { setTx(item); setModal("detail"); }} />)}
+        </div>)}
+      </article>
+    </div>
+    {modal === "detail" && <Sheet title={tx.notes || tx.category} onClose={close}>
+      <p>{tx.category} · {tx.date}</p>
+      <h2>{formatCurrency(tx.amount)}</h2>
+      {tx.groupId && <button className="row" onClick={() => navigate(`/groups/${  tx.groupId}`)}>Your share of {formatCurrency(tx.groupAmount)} · View group</button>}
+      {tx.canEdit !== false && <>
+        <button className="row" onClick={() => setModal("edit")}>Edit transaction</button>
+        <button className="row" onClick={() => setModal("delete")}>Delete transaction</button>
+      </>}
+    </Sheet>}
+    {modal === "edit" && <EditTransaction transaction={tx} onClose={close} />}
+    {modal === "delete" && <DeleteTransaction transaction={{ ...tx, amount: tx.groupAmount ?? tx.amount }} onClose={close} />}
+    <RecurringDrawer open={modal === "rules"} onClose={close} rules={rules} />
+  </>;
 }

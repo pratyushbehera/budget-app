@@ -32,20 +32,26 @@ const GroupPage = () => {
   }
 
   return (
-    <div className="p-4 md:p-6 space-y-6">
+    <div className="space-y-6">
       <GroupHeader group={group} isAdmin={isAdmin} />
-      <GroupSummary group={group} groupId={groupId} />
-      <div className="grid lg:grid-cols-2 sm:grid-cols-1 gap-4">
-        <GroupMembers
-          members={group.members}
-          owner={group.createdBy}
-          isAdmin={isAdmin}
-          groupId={groupId}
-        />
-        <GroupTransactions group={group} groupId={groupId} />
-        <GroupActivityList groupId={groupId} />
+      <div className="fp-columns">
+        <div>
+          <GroupSummary groupId={groupId} />
+          <details className="fp-more">
+            <summary>Members and invitations</summary>
+            <GroupMembers members={group.members} owner={group.createdBy} isAdmin={isAdmin} groupId={groupId} />
+          </details>
+        </div>
+        <div>
+          <GroupTransactions group={group} groupId={groupId} />
+          <details className="fp-more">
+            <summary>Group history</summary>
+            <GroupActivityList groupId={groupId} />
+          </details>
+        </div>
       </div>
     </div>
   );
 };
+
 export default GroupPage;

@@ -1,5 +1,7 @@
 # FinPal
 
+[Responsive app implementation and browser tests](audit/IMPLEMENTATION.md)
+
 [Account and transfer API, migration preview and test guide](audit/PHASE-2.md)
 
 FinPal is a comprehensive personal finance application designed to help users track their income, expenses, and savings. It features a modern, mobile-friendly interface with tabbed navigation, AI-powered insights, and collaborative tools for group expenses.

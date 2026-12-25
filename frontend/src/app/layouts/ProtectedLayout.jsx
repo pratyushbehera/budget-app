@@ -1,44 +1,76 @@
-import { Outlet } from "react-router-dom";
+import { useEffect, useState } from "react";
+import { Outlet, useLocation, useMatch, useNavigate } from "react-router-dom";
+import { ArrowLeftRight, Eye, EyeOff, Home, Menu, Moon, PieChart, Plus, Sun, Users, Waves } from "lucide-react";
+import { useQueryClient } from "@tanstack/react-query";
+import { useSelector } from "react-redux";
+import { useTheme } from "../../contexts/ThemeContext";
+import { useAuth } from "../../contexts/AuthContext";
+import { AddTransaction } from "../../features/transactions/components/AddTransaction";
+import { NotificationPopover } from "../../features/notifications/components/NotificationPopover";
+import { Sheet } from "../../shared/components/Sheet";
+import { formatMonthYear } from "../../shared/utils/formatDate";
+import "../../styles/finance.css";
 
-import { Sidebar } from "../../shared/components/Sidebar";
-import { FloatingNavigation } from "../../shared/components/FloatingNavigation";
-import { FloatingUserMenu } from "../../shared/components/FloatingUserMenu";
-import { useState } from "react";
+const tabs = [
+  ["Home", Home, "/dashboard"], ["Activity", ArrowLeftRight, "/transactions"],
+  ["Add", Plus], ["Groups", Users, "/groups"], ["Plan", PieChart, "/plan"],
+];
 
-const ProtectedLayout = () => {
-  const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
+export default function ProtectedLayout() {
+  const { pathname } = useLocation();
+  const group = useMatch("/groups/:groupId");
+  const navigate = useNavigate();
+  const { theme, toggleTheme } = useTheme();
+  const { user, logout } = useAuth();
+  const cache = useQueryClient();
+  const { dateMode, selectedMonth } = useSelector(s => s.app);
+  const [sheet, setSheet] = useState(null);
+  const [hidden, setHidden] = useState(false);
+  const home = pathname === "/dashboard";
+  const close = () => setSheet(null);
+  useEffect(() => {
+    setSheet(null);
+    window.scrollTo(0, 0);
+  }, [pathname]);
+
   return (
-    <div className="min-h-screen">
-      {/* Desktop navigation */}
-      <Sidebar
-        isCollapsed={isSidebarCollapsed}
-        onToggle={() => setIsSidebarCollapsed(!isSidebarCollapsed)}
-      />
-
-      {/* Mobile navigation */}
-      <FloatingNavigation />
-
-      {/* Main content */}
-      <main
-        className={`
-          min-h-screen
-          bg-gray-50
-          p-4
-          dark:bg-gray-950
-          sm:p-6
-          transition-[padding-left]
-    duration-300
-    ease-in-out
-          ${isSidebarCollapsed ? "md:pl-[5rem]" : "md:pl-[17rem]"}
-        `}
-      >
-        <Outlet />
+    <div className={theme === "light" ? "fp-shell light" : "fp-shell"}>
+      <main className="fp-main">
+        <div className="fp-ui">
+          <div className="brand"><Waves />FinPal</div>
+          <header className="fp-header">
+            <div>{home ? <>
+              <small>{dateMode === "month" ? formatMonthYear(selectedMonth) : selectedMonth}</small>
+              <h1>Hi, {user?.firstName || "there"}</h1>
+            </> : <strong className="mobile-brand"><Waves />FinPal</strong>}</div>
+            <button aria-label="Menu" onClick={() => setSheet("menu")}><Menu /></button>
+            {home && <button aria-label="Hide amounts" aria-pressed={hidden} onClick={() => setHidden(!hidden)}>
+              {hidden ? <EyeOff /> : <Eye />}
+            </button>}
+            <button aria-label="Switch theme" onClick={toggleTheme}>{theme === "light" ? <Moon /> : <Sun />}</button>
+          </header>
+        </div>
+        <Outlet context={{ hidden, add: () => setSheet("add") }} />
       </main>
-
-      {/* Global user controls */}
-      <FloatingUserMenu />
+      <div className="fp-ui">
+        <nav aria-label="Main">
+          {tabs.map(([name, Icon, path]) => (
+            <button key={name} aria-label={name}
+              aria-current={path && (pathname === path || pathname.startsWith(`${path  }/`)) ? "page" : undefined}
+              onClick={() => path ? navigate(path) : setSheet("add")}>
+              <Icon /><span>{name}</span>
+            </button>
+          ))}
+        </nav>
+      </div>
+      {sheet === "add" && <AddTransaction groupId={group?.params.groupId} onClose={close} />}
+      {sheet === "menu" && <Sheet title="FinPal" onClose={close}>
+        <div className="fp-notifications"><span>Notifications</span><NotificationPopover /></div>
+        {[["Profile", "/profile"], ["Categories", "/categories"], ["AI chat", "/ai-chat"]].map(([title, path]) =>
+          <button key={path} className="row" onClick={() => { close(); navigate(path); }}>{title}</button>,
+        )}
+        <button className="row" onClick={() => { logout(); cache.clear(); navigate("/", { replace: true }); }}>Log out</button>
+      </Sheet>}
     </div>
   );
-};
-
-export default ProtectedLayout;
+}

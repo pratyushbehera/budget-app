@@ -4,10 +4,8 @@ import { useToast } from "../contexts/ToastContext";
 import {
   Edit,
   Plus,
-  Save,
   Trash2,
-  Wallet,
-  CreditCard,
+
   IndianRupee,
 } from "lucide-react";
 import { formatCurrency } from "../shared/utils/formatCurrency";
@@ -19,13 +17,13 @@ import { LoadingPage } from "../shared/components/LoadingPage";
 import { useSelector } from "react-redux";
 import Button from "@/shared/system/Button";
 import Input from "@/shared/system/FormField/Input";
-import Typography from "@/shared/system/Typography";
-import PageHeading from "../shared/components/PageHeading";
+
+import { Landscape } from "../shared/components/Landscape";
 
 export default function PlanPage() {
   const { category: categoryList } = useSelector((state) => state.category);
   const { addToast } = useToast();
-  const { data: planData, isLoading } = usePlan();
+  const { data: planData, isLoading, error, refetch } = usePlan();
   const { mutateAsync: savePlan, isPending } = useSavePlan();
 
   const [editableData, setEditableData] = useState({});
@@ -70,10 +68,10 @@ export default function PlanPage() {
             addToast({
               type: "error",
               title: "Failure",
-              message: err?.message || "Error adding transaction.",
+              message: err?.message || "Error saving plan.",
             });
           },
-        }
+        },
       );
     } catch (err) {
       addToast({
@@ -87,6 +85,8 @@ export default function PlanPage() {
   if (isLoading) {
     return <LoadingPage page="plan" />;
   }
+
+  if (error || !planData) return <button onClick={() => refetch()}>Retry loading plan</button>;
 
   // 🧭 Dynamically group categories by "type" and "group"
   const groupedCategories =
@@ -112,23 +112,13 @@ export default function PlanPage() {
 
   return (
     <div className="min-h-screen max-w-7xl mx-auto py-8 sm:py-12 px-4 sm:px-6 lg:px-8">
-      <div className="space-y-8 sm:space-y-12">
-        {/* Header Section */}
-        <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 sm:gap-8 border-b border-gray-100 dark:border-gray-800 pb-8 sm:pb-0 sm:border-none">
-          <PageHeading
-            title="Budget Plan"
-            subtitle="Design your monthly financial strategy"
-          />
-
+      <div className="space-y-6">
+        <div className="fp-ui"><div className="heading">
+          <h1>Budget Plan</h1>
           {!isEditing && Object.keys(planData).length > 0 && (
-            <Button
-              onClick={() => setIsEditing(true)}
-              leftIcon={<Edit size={20} />}
-            >
-              Edit My Plan
-            </Button>
+            <button onClick={() => setIsEditing(true)}><Edit />Edit plan</button>
           )}
-        </div>
+        </div></div>
 
         {/* --- No plan yet --- */}
         {!isEditing && Object.keys(planData).length === 0 && (
@@ -140,7 +130,7 @@ export default function PlanPage() {
           <div className="space-y-8 animate-fade-in">
             <div className="flex flex-col sm:flex-row justify-between items-stretch sm:items-center gap-4 bg-gray-50 dark:bg-gray-900/50 p-4 sm:p-6 rounded-2xl sm:rounded-[2.5rem] border border-gray-100 dark:border-gray-800">
               <h2 className="text-xl sm:text-2xl font-black text-gray-900 dark:text-white tracking-tight">
-                Refine Your Strategy
+                Monthly amounts
               </h2>
               <Button
                 className="uppercase tracking-widest"
@@ -185,12 +175,12 @@ export default function PlanPage() {
                                   <div
                                     className={`w-10 h-10 sm:w-12 sm:h-12 rounded-xl flex items-center justify-center shadow-lg shadow-current/10 transition-transform group-hover:scale-110
                                     ${
-                                      type === "Income"
-                                        ? "bg-emerald-500 text-white"
-                                        : group?.toLowerCase().includes("want")
-                                        ? "bg-orange-500 text-white"
-                                        : "bg-blue-500 text-white"
-                                    }`}
+                            type === "Income"
+                              ? "bg-emerald-500 text-white"
+                              : group?.toLowerCase().includes("want")
+                                ? "bg-orange-500 text-white"
+                                : "bg-blue-500 text-white"
+                            }`}
                                   >
                                     <Icon
                                       className="w-5 h-5"
@@ -251,9 +241,9 @@ export default function PlanPage() {
                   value: plannedSavings,
                   color: plannedSavings < 0 ? "rose" : "primary",
                 },
-              ].map((stat, i) => (
+              ].map((stat) => (
                 <div
-                  key={i}
+                  key={stat.label}
                   className={`card p-6 sm:p-8 rounded-2xl sm:rounded-[2.5rem] border-b-8 border-${stat.color}-500 transition-transform hover:-translate-y-1`}
                 >
                   <p className="text-[10px] sm:text-[11px] font-black uppercase tracking-[0.2em] text-gray-400 mb-2">
@@ -287,7 +277,7 @@ export default function PlanPage() {
                 onClick={handleSavePlan}
                 isLoading={isPending}
               >
-                {isPending ? "Saving..." : "Commit Plan"}
+                {isPending ? "Saving..." : "Save plan"}
               </Button>
             </div>
           </div>
@@ -295,155 +285,38 @@ export default function PlanPage() {
 
         {/* --- Plan Dashboard (View Mode) --- */}
         {!isEditing && Object.keys(planData).length > 0 && (
-          <div className="space-y-12 animate-fade-in">
-            {/* Stats Overview */}
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-              {[
-                {
-                  label: "Monthly Income",
-                  value: totalPlannedIncome,
-                  color: "bg-emerald-500",
-                  icon: Wallet,
-                },
-                {
-                  label: "Budgeted Spend",
-                  value: totalPlannedExpense,
-                  color: "bg-rose-500",
-                  icon: CreditCard,
-                },
-                {
-                  label: "Projected Savings",
-                  value: plannedSavings,
-                  color: "bg-primary-500",
-                  icon: Save,
-                },
-              ].map((stat, i) => (
-                <div key={i} className="relative group perspective">
-                  <div
-                    className={`h-full p-8 rounded-[2.5rem] ${stat.color} text-white shadow-2xl shadow-current/20 overflow-hidden relative transition-all duration-500 group-hover:scale-[1.02]`}
-                  >
-                    <div className="absolute -right-6 -bottom-6 opacity-10 group-hover:scale-125 transition-transform duration-700">
-                      <stat.icon size={160} strokeWidth={1} />
+          <div className="fp-ui"><article className="plan">
+            <div className="hero">
+              <Landscape /><span>Monthly expense budget</span>
+              <strong>{formatCurrency(totalPlannedExpense)}</strong>
+              <div className="meter">
+                <div>Income <span>{formatCurrency(totalPlannedIncome)}</span></div>
+                <div>Projected savings <span>{formatCurrency(plannedSavings)}</span></div>
+              </div>
+            </div>
+            <div>
+              {Object.entries(groupedCategories).map(([type, groups]) => (
+                <div key={type}>
+                  <h2>{type} by category</h2>
+                  {Object.entries(groups).map(([group, cats]) => (
+                    <div key={group}>
+                      <small>{group}</small>
+                      {cats.map(cat => {
+                        const value = planData[cat.name] || 0;
+                        return <div className="row" key={cat._id}>
+                          <span className="description">{cat.name}
+                            {type === "Expense" && totalPlannedExpense > 0 &&
+                              <small>{Math.round(value / totalPlannedExpense * 100)}% of budget</small>}
+                          </span>
+                          <strong>{formatCurrency(value)}</strong>
+                        </div>;
+                      })}
                     </div>
-                    <p className="text-[11px] font-black uppercase tracking-[0.2em] opacity-70 mb-2">
-                      {stat.label}
-                    </p>
-                    <h3 className="text-4xl font-black tracking-tighter">
-                      {formatCurrency(stat.value)}
-                    </h3>
-                  </div>
+                  ))}
                 </div>
               ))}
             </div>
-
-            {/* Grouped View */}
-            <div className="space-y-16">
-              {Object.entries(
-                categoryList?.reduce((acc, cat) => {
-                  const groupName = cat.group || "Others";
-                  if (!acc[groupName]) acc[groupName] = [];
-                  acc[groupName].push(cat);
-                  return acc;
-                }, {}) || {}
-              ).map(([group, cats]) => (
-                <div key={group} className="space-y-8">
-                  <div className="flex items-center gap-6">
-                    <h3 className="text-3xl font-black text-gray-900 dark:text-white tracking-tighter capitalize">
-                      {group}
-                    </h3>
-                    <div className="h-1 flex-1 bg-gray-100 dark:bg-gray-800 rounded-full overflow-hidden">
-                      <div className="h-full w-1/4 bg-primary-500/20"></div>
-                    </div>
-                    <span className="text-xs font-black uppercase tracking-widest text-gray-400">
-                      {cats.length} Categories
-                    </span>
-                  </div>
-
-                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
-                    {cats.map((cat) => {
-                      const value = planData?.[cat.name] || 0;
-                      const isIncome = cat.type === "Income";
-                      const Icon =
-                        categoryIconMap[cat.name?.toLowerCase()] ||
-                        categoryIconMap["other"];
-
-                      return (
-                        <div
-                          key={cat._id}
-                          className="group relative bg-white dark:bg-gray-950/40 p-6 rounded-[2.5rem] border border-gray-100 dark:border-gray-800 shadow-xl shadow-gray-200/50 dark:shadow-none hover:shadow-2xl transition-all duration-500"
-                        >
-                          <div className="flex flex-col gap-6">
-                            <div className="flex items-center justify-between">
-                              <div
-                                className={`w-14 h-14 rounded-2xl flex items-center justify-center shadow-lg transition-transform group-hover:rotate-6
-                                ${
-                                  isIncome
-                                    ? "bg-emerald-500"
-                                    : "bg-gray-100 dark:bg-gray-800"
-                                } text-white`}
-                              >
-                                <Icon
-                                  size={28}
-                                  className={
-                                    isIncome ? "text-white" : "text-primary-500"
-                                  }
-                                  strokeWidth={2.5}
-                                />
-                              </div>
-                              <div className="text-right">
-                                <p className="text-[10px] font-black uppercase tracking-widest text-gray-400 mb-1">
-                                  {cat.type}
-                                </p>
-                                <p
-                                  className={`text-2xl font-black tracking-tighter ${
-                                    isIncome
-                                      ? "text-emerald-500"
-                                      : "text-gray-900 dark:text-white"
-                                  }`}
-                                >
-                                  {formatCurrency(value)}
-                                </p>
-                              </div>
-                            </div>
-
-                            <div>
-                              <h4 className="text-lg font-black text-gray-900 dark:text-white tracking-tight mb-4 capitalize">
-                                {cat.name}
-                              </h4>
-                              {!isIncome && (
-                                <div className="space-y-2">
-                                  <div className="flex justify-between text-[10px] font-black uppercase tracking-widest text-gray-400">
-                                    <span>Allocation</span>
-                                    <span>
-                                      {Math.round(
-                                        (value / totalPlannedExpense) * 100
-                                      )}
-                                      %
-                                    </span>
-                                  </div>
-                                  <div className="h-3 bg-gray-100 dark:bg-gray-800 rounded-full overflow-hidden p-0.5">
-                                    <div
-                                      className="h-full rounded-full bg-gradient-to-r from-primary-500 to-primary-400 shadow-sm"
-                                      style={{
-                                        width: `${Math.min(
-                                          (value / totalPlannedExpense) * 100,
-                                          100
-                                        )}%`,
-                                      }}
-                                    ></div>
-                                  </div>
-                                </div>
-                              )}
-                            </div>
-                          </div>
-                        </div>
-                      );
-                    })}
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
+          </article></div>
         )}
       </div>
 

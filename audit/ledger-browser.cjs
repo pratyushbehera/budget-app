@@ -1,0 +1,60 @@
+// Optional browser leg of accounts.integration.cjs. Uses only its temporary database.
+const assert = require("node:assert/strict");
+const { chromium } = require("playwright");
+const { Plan, Transaction } = require("../server/models/Budget");
+const Category = require("../server/models/Category");
+const Group = require("../server/models/Group");
+
+module.exports = async function checkBrowser({ app, server, token, user, friends }) {
+  process.env.EMAIL_PROVIDER = "brevo";
+  for (const [path, name] of Object.entries({
+    auth:"auth", categories:"category", plans:"plan", dashboard:"dashboard", groups:"group",
+  })) app.use("/api/"+path, require("../server/routes/"+name+"Routes"));
+  await Category.create({name:"Food",type:"Expense",group:"Needs",userId:user.id});
+  await Plan.create({userId:user.id,data:{Food:1000}});
+  const group = await Group.create({name:"Road trip",createdBy:user.id,
+    members:[user,...friends].map(u=>({userId:u.id,email:u.email,status:"accepted"}))});
+  const origin = "http://127.0.0.1:4173";
+  const browser = await chromium.launch({executablePath:process.env.CHROMIUM||"/usr/bin/chromium"});
+  try {
+    const page = await browser.newPage({viewport:{width:360,height:740},serviceWorkers:"block"});
+    page.setDefaultTimeout(12000);
+    await page.addInitScript(value=>localStorage.setItem("auth-token",value),token);
+    await page.route("**/*",async route=>{
+      const url=new URL(route.request().url());
+      if (url.origin!==origin) return route.abort();
+      if (!url.pathname.startsWith("/api/")) return route.continue();
+      url.port=String(server.address().port);
+      const response=await route.fetch({url:url.href});
+      await route.fulfill({response});
+    });
+    const click = name=>page.getByRole("button",{name,exact:true}).click();
+    const expectText = text=>page.getByText(text,{exact:true}).first().waitFor();
+    await page.goto(origin+"/dashboard");
+    await expectText("₹1,000");
+    await click("Add account");
+    await page.getByLabel("Account name").fill("Daily cash");
+    await page.getByLabel("Opening balance").fill("500");
+    await click("Create account");
+    await expectText("Daily cash");
+    await click("Add");
+    await page.locator("#amount").fill("20.25");
+    await click("Save expense");
+    await expectText("₹479.75");
+    await expectText("₹979.75");
+    await page.goto(origin+"/groups/"+group.id);
+    await expectText("Road trip");
+    await click("Add");
+    await page.locator("#amount").fill("100");
+    await page.locator("select[name=paidBy]").selectOption(friends[0].id);
+    await click("Save expense");
+    await expectText("You owe");
+    await click("Home");
+    await expectText("₹946.41");
+    await page.reload();
+    await expectText("₹946.41");
+    await expectText("₹479.75");
+    assert.equal(await Transaction.countDocuments({userId:user.id}),2);
+    console.log("PASS persisted account, personal and shared spending after reload");
+  } finally {await browser.close();}
+};

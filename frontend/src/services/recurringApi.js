@@ -28,6 +28,7 @@ export const useApproveRecurring = () => {
     onSuccess: () => {
       qc.invalidateQueries(["recurring", "pending"]);
       qc.invalidateQueries(["transactions"]);
+      qc.invalidateQueries({ queryKey: ["accounts"] });
     },
   });
 };
@@ -57,13 +58,11 @@ export const useCreateRecurringRules = () => {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: (rules) => {
-      console.log(rules);
-      api.post("/api/recurring-rules", rules);
-    },
+    retry: false,
+    mutationFn: rules => api.post("/api/recurring-rules", rules),
 
     onSuccess: () => {
-      queryClient.invalidateQueries(["recurring", "rules"]);
+      queryClient.invalidateQueries({ queryKey: ["recurring"] });
     },
   });
 };

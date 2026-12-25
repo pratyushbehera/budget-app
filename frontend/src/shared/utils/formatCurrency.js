@@ -3,7 +3,7 @@ export function formatCurrency(n) {
   return n.toLocaleString("en-IN", {
     style: "currency",
     currency: "INR",
-    maximumFractionDigits: 0,
+    minimumFractionDigits: 0, maximumFractionDigits: 2,
   });
 }
 

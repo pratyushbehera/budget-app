@@ -14,7 +14,6 @@ export const PWAInstallPrompt = () => {
   const [isMobile, setIsMobile] = useState(false);
 
   useEffect(() => {
-    console.log(isAuthenticated, isInstalled);
     if (!isAuthenticated) return;
     if (isInstalled) return;
 
@@ -28,7 +27,7 @@ export const PWAInstallPrompt = () => {
     return () => window.removeEventListener("resize", check);
   }, []);
 
-  if (isInstalled || !visible) return null;
+  if (isInstalled || !visible || (!canInstall && !isIOS)) return null;
 
   const dismiss = () => {
     dismissPWAPrompt();
@@ -65,7 +64,7 @@ export const PWAInstallPrompt = () => {
         }}
         className={
           isMobile
-            ? "fixed inset-x-0 bottom-0 z-50"
+            ? "fixed inset-x-0 bottom-[calc(6rem+env(safe-area-inset-bottom))] z-50"
             : "fixed bottom-6 left-6 z-50 max-w-sm"
         }
       >

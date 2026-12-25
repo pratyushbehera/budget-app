@@ -36,7 +36,7 @@ const fixtures = {
     await page.locator("select[name=paidBy]").selectOption(users[1]._id);
     await page.getByText("₹33.34",{exact:true}).waitFor();
     const posted = page.waitForRequest(r => r.url() === origin+"/api/transactions" && r.method() === "POST");
-    await page.getByRole("button",{name:"Save",exact:true}).click();
+    await page.getByRole("button",{name:"Save expense",exact:true}).click();
     const body = (await posted).postDataJSON();
     assert.equal(body.paidBy,users[1]._id);
     assert.equal(body.groupId,group._id);

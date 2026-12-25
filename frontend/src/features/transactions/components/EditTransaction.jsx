@@ -1,3 +1,4 @@
+import { useAccounts } from "../../../services/accountApi";
 import { useEffect } from "react";
 import { useSelector } from "react-redux";
 import { useForm } from "react-hook-form";
@@ -35,6 +36,8 @@ export const EditTransaction = ({ transaction, onClose }) => {
   const { category: categoryList, loading: isCatLoading } = useSelector(
     (s) => s.category,
   );
+  const { data: accounts = [] } = useAccounts();
+  const user = useSelector(s => s.auth.user);
   const { groups = [] } = useSelector((s) => s.group || {});
   const { addToast } = useToast();
   const { mutateAsync: editTx, isPending } = useEditTransaction();
@@ -86,6 +89,7 @@ export const EditTransaction = ({ transaction, onClose }) => {
 
     reset({
       ...transaction,
+      accountId: transaction.accountId || "",
       amount: transaction.groupAmount ?? transaction.amount,
       categoryId,
       groupId: transaction.groupId || "",
@@ -122,6 +126,9 @@ export const EditTransaction = ({ transaction, onClose }) => {
       notes: data.notes,
     };
 
+    if (!data.groupId || data.paidBy === user?._id) {
+      if ((data.accountId || "") !== (transaction.accountId || "")) updates.accountId = data.accountId || null;
+    }
     if (data.groupId) {
       if (!isSplitValid) {
         addToast({
@@ -226,6 +233,10 @@ export const EditTransaction = ({ transaction, onClose }) => {
             </div>
           </div>
 
+          {accounts.length > 0 && (!formValues.groupId || formValues.paidBy === user?._id) && (
+            <Select label="Account" options={[{ label: "No account", value: "" },
+              ...accounts.map(a => ({ label: a.name, value: a._id }))]} {...register("accountId")} />
+          )}
           {/* ---------------- Group Section ---------------- */}
           <GroupSection
             groups={groups}
