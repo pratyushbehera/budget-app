@@ -1,3 +1,4 @@
+const { baseBudget, monthReport } = require('../utils/monthReport');
 const { personalTransactions } = require('../utils/personalTransactions');
 const { Plan } = require('../models/Budget');
 const Category = require("../models/Category");
@@ -21,7 +22,7 @@ exports.getDashboard = async (req, res) => {
     } else if (month) {
       startDate = new Date(`${month}-01`);
       endDate = new Date(startDate);
-      endDate.setMonth(endDate.getMonth() + 1);
+      endDate.setUTCMonth(endDate.getUTCMonth() + 1);
     } else {
       // Default to current month if nothing provided
       const now = new Date();
@@ -76,7 +77,7 @@ exports.getDashboard = async (req, res) => {
     const savings = addMoney(totalIncome, -totalExpense);
 
     // Group by category
-    const categorySpend = {};
+    const categorySpend = Object.create(null);
     expenseTxns.forEach((t) => {
       const catName =
         catMap[t.categoryId]?.name || t.category || "Uncategorized";
@@ -88,7 +89,7 @@ exports.getDashboard = async (req, res) => {
     )[0] || ["None", 0];
 
     // Category plan usage
-    const categoryPlanUsage = {};
+    const categoryPlanUsage = Object.create(null);
     if (plan && plan.data) {
       const monthPlan = plan.data;
 
@@ -118,22 +119,23 @@ exports.getDashboard = async (req, res) => {
 
     // ---- LAST 12 MONTHS (rolling) ----
     const endRef = new Date(endDate);
-    const startRolling = new Date(endRef);
-    startRolling.setMonth(startRolling.getMonth() - 12); // go back 12 months from end of selection
+    const startRolling = new Date(Date.UTC(endRef.getUTCFullYear(), endRef.getUTCMonth() + (endRef.getUTCDate() > 1 ? 1 : 0), 1));
+    startRolling.setUTCMonth(startRolling.getUTCMonth() - 12); // go back 12 months from end of selection
 
     const rollingTxns = await personalTransactions(userId, {
         $gte: startRolling.toISOString().split("T")[0],
         $lt: endRef.toISOString().split("T")[0],
     });
 
+    const previous = Object.create(null);
     const monthlySpend = Array(12).fill(0);
     const monthlyIncome = Array(12).fill(0);
 
     // helper to compute month index in rolling window
     const getMonthIndex = (date) => {
       const diff =
-        (date.getFullYear() - startRolling.getFullYear()) * 12 +
-        (date.getMonth() - startRolling.getMonth());
+        (date.getUTCFullYear() - startRolling.getUTCFullYear()) * 12 +
+        (date.getUTCMonth() - startRolling.getUTCMonth());
       return diff; // 0 → 11
     };
 
@@ -143,13 +145,17 @@ exports.getDashboard = async (req, res) => {
         categoryId = categories.find((c) => c.name === t.category)?._id;
       }
 
-      const type = catMap[categoryId]?.type || "Expense";
+      const type = t.groupId ? "Expense" : catMap[categoryId]?.type;
       const txnDate = new Date(t.date);
       const idx = getMonthIndex(txnDate);
 
       if (idx < 0 || idx > 11) return; // safety guard
 
       if (type === "Expense") {
+        if (idx === 10) {
+          const name = catMap[categoryId]?.name || t.category || "Uncategorized";
+          previous[name] = addMoney(previous[name] || 0, t.amount);
+        }
         monthlySpend[idx] = addMoney(monthlySpend[idx], t.amount);
       }
 
@@ -162,9 +168,9 @@ exports.getDashboard = async (req, res) => {
 
     for (let i = 0; i < 12; i++) {
       const d = new Date(startRolling);
-      d.setMonth(d.getMonth() + i);
+      d.setUTCMonth(d.getUTCMonth() + i);
       monthLabels.push(
-        d.toLocaleString("en-US", { month: "short", year: "2-digit" })
+        d.toLocaleString("en-US", { month: "short", year: "2-digit", timeZone: "UTC" })
       );
     }
 
@@ -173,10 +179,10 @@ exports.getDashboard = async (req, res) => {
 
     // Fetch same month last year
     const prevYearStart = new Date(startRolling);
-    prevYearStart.setFullYear(prevYearStart.getFullYear() - 1);
+    prevYearStart.setUTCMonth(prevYearStart.getUTCMonth() - 1);
 
     const prevYearEnd = new Date(prevYearStart);
-    prevYearEnd.setMonth(prevYearEnd.getMonth() + 1);
+    prevYearEnd.setUTCMonth(prevYearEnd.getUTCMonth() + 1);
 
     const prevYearTxns = await personalTransactions(userId, {
         $gte: prevYearStart.toISOString().split("T")[0],
@@ -224,6 +230,8 @@ exports.getDashboard = async (req, res) => {
     // Final response
     res.json({
       month,
+      report: month && !qStartDate ? monthReport(baseBudget(categories, plan),
+        plan?.rolloverBases?.get(month), previous, categorySpend) : undefined,
       overview: {
         totalIncome,
         totalExpense,

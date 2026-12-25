@@ -34,3 +34,13 @@ With two accounts, choose Transfer on Home to record a movement in INR. This is 
 PUT /api/v1/accounts/:id accepts name and type plus an optional goal object with name and targetPaise (positive integer). Omit goal to retain it or pass null to clear it. Existing accounts require no migration. Deploy the API before the frontend.
 
 The browser integration check above exercises account creation, goal completion after reload, reversal, budget invariance and default selection. Set CAPTURE to an existing directory for screenshots.
+
+## Monthly reports and rollover
+
+On Home, use Change period to select a month and expand Monthly report. The comparison uses the full previous calendar month, including categories with no activity this month. The current month includes all entries dated in that month, so an incomplete month may appear lower. Net savings is income less spending. Shared expenses use your share. Transfers and settlements are excluded. Hide balances to hide the report.
+
+The plan editor sets a reusable monthly base. Historic base plans were never stored, so preview the previous month's surplus against the current plan before choosing Carry over. For example, if the base is ₹1,000 and last month’s expenses were ₹750, enabling rollover adds ₹250 to the selected month. This does not move funds or edit category limits.
+
+Only the selected month changes. Enabling freezes the source base, while edits to the previous month's expenses recalculate the surplus. A later plan edit changes the destination base. Remove rollover and enable again to use an updated source base. Neither a deficit nor an older rollover is passed on.
+
+GET /api/dashboard?month=YYYY-MM includes report amounts in integer paise. PUT /api/v1/plans/:month/rollover takes enabled (boolean) and, when enabling, base (the displayed base in paise). The server verifies the base against the authenticated user's plan and expense categories. The optional rolloverBases map needs no migration. Deploy the server before the frontend. The existing account integration command also runs month-report.cjs.

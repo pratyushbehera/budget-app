@@ -5,8 +5,7 @@ import Button from "@/shared/system/Button";
 import Modal from "@/shared/system/Modal";
 
 export const DeleteCategory = ({ category, onClose }) => {
-  console.log(category);
-  const { mutateAsync: deleteCat, isPending } = useDeleteCategory();
+  const { mutate: deleteCat, isPending } = useDeleteCategory();
 
   const { addToast } = useToast();
   const handleDelete = async () => {

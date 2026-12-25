@@ -1,3 +1,4 @@
+import { MonthlyReport } from "../features/dashboard/components/MonthlyReport";
 import { useState } from "react";
 import { useSelector } from "react-redux";
 import { useNavigate, useOutletContext } from "react-router-dom";
@@ -35,7 +36,7 @@ export default function DashboardPage() {
   const pending = recurring.filter(r => r.status === "pending" && r.dueDate <= todayISO());
   const invites = groups.filter(g => g.members.some(m => m.email === user?.email && m.status === "pending"));
   const format = n => hidden ? "••••" : formatCurrency(n);
-  const budget = dateMode === "month" ? categories.filter(c => c.type === "Expense")
+  const budget = dateMode === "month" ? data?.report?.budget ?? categories.filter(c => c.type === "Expense")
     .reduce((n, c) => n + Math.round(Number(plan.data?.[c.name] || 0) * 100), 0) : 0;
   const spent = Math.round((data?.overview?.totalExpense || 0) * 100);
   const remaining = budget - spent;
@@ -71,6 +72,7 @@ export default function DashboardPage() {
         </div>
       </article>
     </div>
+    {!hidden && dateMode === "month" && data?.report && <MonthlyReport key={month} month={month} report={data.report} overview={data.overview} />}
     <details className="fp-more">
       <summary>Change period</summary>
       <div className="fp-tools"><DateRangePicker /></div>

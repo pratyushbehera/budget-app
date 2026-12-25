@@ -17,10 +17,7 @@ export const useDeleteCategory = () => {
     mutationFn: (id) => api.del(`/api/categories/${id}`),
     onSuccess: () => {
       // Refresh all cached category lists
-      queryClient.invalidateQueries(["categories"]);
-    },
-    onError: (error) => {
-      console.error("Failed to delete category:", error.message);
+      for (const key of ["categories", "dashboard", "plans", "transactions"]) queryClient.invalidateQueries({ queryKey: [key] });
     },
   });
 };
@@ -31,10 +28,7 @@ export const useAddCategory = () => {
     mutationFn: ({ category }) => api.post("/api/categories", category),
     onSuccess: () => {
       // Refresh cached transactions to reflect edit
-      queryClient.invalidateQueries(["categories"]);
-    },
-    onError: (error) => {
-      console.error("Failed to add category:", error.message);
+      for (const key of ["categories", "dashboard", "plans", "transactions"]) queryClient.invalidateQueries({ queryKey: [key] });
     },
   });
 };

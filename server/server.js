@@ -29,6 +29,7 @@ app.use('/api/v1/accounts', require('./routes/accountRoutes'));
 app.use("/api/auth", authRoutes);
 app.use("/api/transactions", transactionRoutes);
 app.use("/api/plans", planRoutes);
+app.use("/api/v1/plans", require("./routes/rolloverRoutes"));
 app.use("/api/insights", insightRoutes);
 app.use("/api/categories", categoryRoutes);
 app.use("/api/dashboard", dashboardRoutes);

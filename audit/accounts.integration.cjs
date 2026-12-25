@@ -146,6 +146,7 @@ async function run() {
     assert.equal(await Transaction.countDocuments({recurringInstanceId:instance.id}),1);
     assert.equal((await RecurringInstance.findById(instance.id)).status,'approved');
     console.log('PASS recurring approval charged once');
+    await require("./month-report.cjs")({app, alex, riya, a, category, income});
     if (process.env.CHECK_BROWSER === '1') {
       const user = await User.create({firstName:'Sam',lastName:'Example',
         email:'sam@example.test',password:randomUUID(),isVerified:true});

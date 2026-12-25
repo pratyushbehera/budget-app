@@ -287,7 +287,7 @@ export default function PlanPage() {
         {!isEditing && Object.keys(planData).length > 0 && (
           <div className="fp-ui"><article className="plan">
             <div className="hero">
-              <Landscape /><span>Monthly expense budget</span>
+              <Landscape /><span>Base monthly expense budget</span>
               <strong>{formatCurrency(totalPlannedExpense)}</strong>
               <div className="meter">
                 <div>Income <span>{formatCurrency(totalPlannedIncome)}</span></div>

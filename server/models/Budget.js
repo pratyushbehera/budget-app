@@ -55,6 +55,7 @@ TransactionSchema.set('optimisticConcurrency', true);
 TransactionSchema.index({ 'posting.userId': 1, 'posting.accountId': 1 }, { sparse: true });
 
 const PlanSchema = new mongoose.Schema({
+  rolloverBases: { type: Map, of: Number, default: undefined },
   userId: { type: mongoose.Schema.Types.ObjectId, ref: "User", required: true }, // Added userId
   // To store plans as year -> month -> category -> amount
   // Example: { '2024': { '01': { 'Salary': 50000, 'Rent': 15000 } } }

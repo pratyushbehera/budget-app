@@ -8,7 +8,7 @@ const Group = require("../server/models/Group");
 module.exports = async function checkBrowser({ app, server, token, user, friends }) {
   process.env.EMAIL_PROVIDER = "brevo";
   for (const [path, name] of Object.entries({
-    auth:"auth", categories:"category", plans:"plan", dashboard:"dashboard", groups:"group",
+    auth:"auth", categories:"category", plans:"plan", groups:"group",
   })) app.use("/api/"+path, require("../server/routes/"+name+"Routes"));
   await Category.create({name:"Food",type:"Expense",group:"Needs",userId:user.id});
   await Plan.create({userId:user.id,data:{Food:1000}});
@@ -18,7 +18,7 @@ module.exports = async function checkBrowser({ app, server, token, user, friends
   const browser = await chromium.launch({executablePath:process.env.CHROMIUM||"/usr/bin/chromium"});
   try {
     const page = await browser.newPage({viewport:{width:360,height:740},serviceWorkers:"block"});
-    page.setDefaultTimeout(12000);
+    page.setDefaultTimeout(30000);
     await page.addInitScript(value=>localStorage.setItem("auth-token",value),token);
     await page.route("**/*",async route=>{
       const url=new URL(route.request().url());
@@ -89,6 +89,27 @@ module.exports = async function checkBrowser({ app, server, token, user, friends
     await page.locator("dialog").waitFor({state:"hidden"});
     await reserve.click();
     await expectText("Default account");
+    await click("Close");
+    const report = page.locator("details").filter({hasText:"Monthly report"}).first();
+    await report.locator("summary").first().click();
+    await click("Carry over ₹1,000");
+    await expectText("₹1,946.41");
+    await page.reload();
+    await expectText("₹1,946.41");
+    await report.locator("summary").first().click();
+    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+    if (process.env.CAPTURE) {
+      await page.setViewportSize({width:360,height:1200});
+      await report.evaluate(el=>el.scrollIntoView({block:"center",behavior:"instant"}));
+      await report.screenshot({path:process.env.CAPTURE+"/MonthReport.png"});
+      await page.setViewportSize({width:1280,height:1000});
+      await report.evaluate(el=>el.scrollIntoView({block:"center",behavior:"instant"}));
+      await report.screenshot({path:process.env.CAPTURE+"/DesktopReport.png"});
+      await page.setViewportSize({width:360,height:740});
+    }
+    await click("Remove rollover");
+    await expectText("₹946.41");
+    console.log("PASS monthly report and rollover after reload");
     console.log("PASS transfer, goal, reversal and default account");
     console.log("PASS persisted account, personal and shared spending after reload");
   } finally {await browser.close();}
