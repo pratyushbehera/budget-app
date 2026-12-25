@@ -1,7 +1,8 @@
-const { Transaction } = require("../models/Budget");
-const Group = require("../models/Group");
-const GroupActivity = require("../models/GroupActivity");
-const User = require("../models/User");
+const reportError = require('../utils/reportError');
+const { Transaction } = require('../models/Budget');
+const Group = require('../models/Group');
+const GroupActivity = require('../models/GroupActivity');
+const User = require('../models/User');
 const { active, ledger, paise } = require('../utils/groupLedger');
 
 // POST /api/groups
@@ -13,8 +14,8 @@ exports.createGroup = async (req, res) => {
     const creatorMember = {
       userId: req.user._id,
       email: req.user.email,
-      role: "admin",
-      status: "accepted",
+      role: 'admin',
+      status: 'accepted',
     };
 
     const group = await Group.create({
@@ -26,8 +27,8 @@ exports.createGroup = async (req, res) => {
 
     res.status(201).json(group);
   } catch (err) {
-    console.log("Create group error:", err);
-    res.status(500).json({ message: "Failed to create group" });
+    reportError('Create group error:', err);
+    res.status(500).json({ message: 'Failed to create group' });
   }
 };
 
@@ -35,12 +36,12 @@ exports.createGroup = async (req, res) => {
 exports.getMyGroups = async (req, res) => {
   try {
     const groups = await Group.find({
-      "members.userId": req.user._id,
-    }).select("_id name createdBy description members");
+      'members.userId': req.user._id,
+    }).select('_id name createdBy description members');
 
     res.json(groups);
   } catch (err) {
-    res.status(500).json({ message: "Failed to fetch groups" });
+    res.status(500).json({ message: 'Failed to fetch groups' });
   }
 };
 
@@ -48,23 +49,23 @@ exports.getMyGroups = async (req, res) => {
 exports.getGroupDetails = async (req, res) => {
   try {
     const group = await Group.findById(req.params.groupId).populate(
-      "members.userId",
-      "firstName email"
+      'members.userId',
+      'firstName email',
     );
 
-    if (!group) return res.status(404).json({ message: "Group not found" });
+    if (!group) return res.status(404).json({ message: 'Group not found' });
 
     // check membership
     const isMember = group.members.some(
-      (m) => m.userId?._id?.toString() === req.user._id.toString()
+      (m) => m.userId?._id?.toString() === req.user._id.toString(),
     );
     if (!isMember) {
-      return res.status(403).json({ message: "Not authorized" });
+      return res.status(403).json({ message: 'Not authorized' });
     }
 
     res.json(group);
   } catch (err) {
-    res.status(500).json({ message: "Failed to fetch group details" });
+    res.status(500).json({ message: 'Failed to fetch group details' });
   }
 };
 
@@ -74,14 +75,14 @@ exports.getGroupTransactions = async (req, res) => {
 
     // Validate group exists
     const group = await Group.findById(groupId);
-    if (!group) return res.status(404).json({ message: "Group not found" });
+    if (!group) return res.status(404).json({ message: 'Group not found' });
 
     // Validate user belongs to group
     const isMember = group.members.some(
-      (m) => m.userId?.toString() === req.user.id
+      (m) => m.userId?.toString() === req.user.id,
     );
     if (!isMember)
-      return res.status(403).json({ message: "Not in this group" });
+      return res.status(403).json({ message: 'Not in this group' });
 
     const transactions = await Transaction.find({ groupId }).sort({
       date: -1,
@@ -89,8 +90,8 @@ exports.getGroupTransactions = async (req, res) => {
 
     res.json(transactions);
   } catch (err) {
-    console.error("Group transactions error:", err);
-    res.status(500).json({ message: "Server error" });
+    reportError('Group transactions error:', err);
+    res.status(500).json({ message: 'Server error' });
   }
 };
 
@@ -100,14 +101,14 @@ exports.getGroupSummary = async (req, res) => {
     const userId = req.user.id;
 
     // 1. Load group with populated members
-    const group = await Group.findById(groupId).populate("members.userId", "firstName email");
-    if (!group) return res.status(404).json({ message: "Group not found" });
+    const group = await Group.findById(groupId).populate('members.userId', 'firstName email');
+    if (!group) return res.status(404).json({ message: 'Group not found' });
 
     // Ensure requester is group member
     const isMember = group.members.some(
-      (m) => m.userId?._id?.toString() === userId.toString()
+      (m) => m.userId?._id?.toString() === userId.toString(),
     );
-    if (!isMember) return res.status(403).json({ message: "Not authorized" });
+    if (!isMember) return res.status(403).json({ message: 'Not authorized' });
 
     // 2. Load all group transactions
     const transactions = await Transaction.find({ groupId });
@@ -133,14 +134,14 @@ exports.getGroupSummary = async (req, res) => {
     let dPointer = 0;
 
     while (dPointer < debtors.length && cPointer < creditors.length) {
-      let debtor = debtors[dPointer];
-      let creditor = creditors[cPointer];
+      const debtor = debtors[dPointer];
+      const creditor = creditors[cPointer];
 
       const settledAmt = Math.min(debtor.amt, creditor.amt);
 
       const findMember = (idOrEmail) =>
         group.members.find(
-          (m) => m.userId?._id?.toString() === idOrEmail || m.email === idOrEmail
+          (m) => m.userId?._id?.toString() === idOrEmail || m.email === idOrEmail,
         );
 
       settlements.push({
@@ -148,13 +149,13 @@ exports.getGroupSummary = async (req, res) => {
           id: debtor.user,
           name:
             findMember(debtor.user)?.userId?.firstName ||
-            findMember(debtor.user)?.email || "Unknown",
+            findMember(debtor.user)?.email || 'Unknown',
         },
         to: {
           id: creditor.user,
           name:
             findMember(creditor.user)?.userId?.firstName ||
-            findMember(creditor.user)?.email || "Unknown",
+            findMember(creditor.user)?.email || 'Unknown',
         },
         amount: settledAmt / 100,
       });
@@ -173,8 +174,8 @@ exports.getGroupSummary = async (req, res) => {
       settlements,
     });
   } catch (err) {
-    console.error("Error computing summary:", err);
-    res.status(500).json({ message: "Server error" });
+    reportError('Error computing summary:', err);
+    res.status(500).json({ message: 'Server error' });
   }
 };
 
@@ -199,22 +200,22 @@ exports.settleUp = async (req, res) => {
       paidBy: from, // payer
       groupId,
       amount,
-      category: "Settlement",
+      category: 'Settlement',
       kind: 'settlement',
-      date: new Date().toISOString().split("T")[0],
-      notes: `Settlement between members`,
+      date: new Date().toISOString().split('T')[0],
+      notes: 'Settlement between members',
       splitDetails: [{ userId: to, shareAmount: amount }],
     });
 
     await GroupActivity.create({
       groupId,
-      type: "settle",
+      type: 'settle',
       actorId: from,
       data: { to, amount },
     });
     res.json(tx);
   } catch (err) {
-    console.error(err);
+    reportError('groupController', err);
     res.status(500).json({ message: err.message });
   }
 };
@@ -225,11 +226,11 @@ exports.updateGroup = async (req, res) => {
     const { name, description } = req.body;
 
     const group = await Group.findById(groupId);
-    if (!group) return res.status(404).json({ message: "Group not found" });
+    if (!group) return res.status(404).json({ message: 'Group not found' });
 
     // Only admin can rename group
     if (group.createdBy.toString() !== req.user.id)
-      return res.status(403).json({ message: "Only admin can rename group" });
+      return res.status(403).json({ message: 'Only admin can rename group' });
 
     if (name) group.name = name;
     if (description !== undefined) group.description = description;
@@ -244,15 +245,15 @@ exports.updateGroup = async (req, res) => {
 exports.deleteGroup = async (req, res) => {
   try {
     const group = await Group.findById(req.params.groupId);
-    if (!group) return res.status(404).json({ message: "Group not found" });
+    if (!group) return res.status(404).json({ message: 'Group not found' });
 
     // Only creator/admin can delete
     if (group.createdBy.toString() !== req.user.id)
-      return res.status(403).json({ message: "Only admin can delete group" });
+      return res.status(403).json({ message: 'Only admin can delete group' });
 
     await group.deleteOne();
 
-    res.json({ message: "Group deleted successfully" });
+    res.json({ message: 'Group deleted successfully' });
   } catch (err) {
     res.status(500).json({ message: err.message });
   }
@@ -264,7 +265,7 @@ exports.leaveGroup = async (req, res) => {
     const userId = req.user.id;
 
     const group = await Group.findById(groupId);
-    if (!group) return res.status(404).json({ message: "Group not found" });
+    if (!group) return res.status(404).json({ message: 'Group not found' });
 
     const isAdmin = group.createdBy.toString() === userId;
 
@@ -274,12 +275,12 @@ exports.leaveGroup = async (req, res) => {
         // only member
         await group.deleteOne();
         return res.json({
-          message: "Group deleted as you were the only member",
+          message: 'Group deleted as you were the only member',
         });
       }
 
       const remaining = group.members.filter(
-        (m) => m.userId?.toString() !== userId
+        (m) => m.userId?.toString() !== userId,
       );
 
       // Assign new admin (first non-admin)
@@ -288,18 +289,18 @@ exports.leaveGroup = async (req, res) => {
 
     // Remove current user
     group.members = group.members.filter(
-      (m) => m.userId?.toString() !== userId
+      (m) => m.userId?.toString() !== userId,
     );
 
     await group.save();
 
     await GroupActivity.create({
       groupId,
-      type: "left",
+      type: 'left',
       actorId: userId,
     });
 
-    res.json({ message: "Left group successfully" });
+    res.json({ message: 'Left group successfully' });
   } catch (err) {
     res.status(500).json({ message: err.message });
   }
@@ -311,36 +312,36 @@ exports.removeMember = async (req, res) => {
     const { memberId } = req.body;
 
     const group = await Group.findById(groupId);
-    if (!group) return res.status(404).json({ message: "Group not found" });
+    if (!group) return res.status(404).json({ message: 'Group not found' });
 
     // Only admin
     if (group.createdBy.toString() !== req.user.id)
-      return res.status(403).json({ message: "Not authorized" });
+      return res.status(403).json({ message: 'Not authorized' });
 
     group.members = group.members.filter(
-      (m) => m.userId?.toString() !== memberId
+      (m) => m.userId?.toString() !== memberId,
     );
 
     await group.save();
 
     await GroupActivity.create({
       groupId,
-      type: "removed",
+      type: 'removed',
       actorId: req.user.id,
       data: { removedUserId: memberId },
     });
 
     // 🔔 Notification for Removed User
-    const Notification = require("../models/Notification");
+    const Notification = require('../models/Notification');
     await Notification.create({
       recipient: memberId,
-      type: "Group",
-      title: "Removed from Group 🚫",
+      type: 'Group',
+      title: 'Removed from Group 🚫',
       message: `You were removed from "${group.name}"`,
       relatedId: group._id, // Keep ID reference even if removed, or null
     });
 
-    res.json({ message: "Member removed" });
+    res.json({ message: 'Member removed' });
   } catch (err) {
     res.status(500).json({ message: err.message });
   }
@@ -352,19 +353,19 @@ exports.inviteMember = async (req, res) => {
     const { groupId } = req.params;
     const inviterId = req.user.id;
 
-    if (!email) return res.status(400).json({ message: "Email is required" });
+    if (!email) return res.status(400).json({ message: 'Email is required' });
 
     const group = await Group.findById(groupId);
-    if (!group) return res.status(404).json({ message: "Group not found" });
+    if (!group) return res.status(404).json({ message: 'Group not found' });
 
     // Only admin (creator) can invite
     if (group.createdBy.toString() !== inviterId)
-      return res.status(403).json({ message: "Not authorized" });
+      return res.status(403).json({ message: 'Not authorized' });
 
     // Prevent duplicate invites
     const existing = group.members.find((m) => m.email === email);
     if (existing)
-      return res.status(400).json({ message: "User already invited" });
+      return res.status(400).json({ message: 'User already invited' });
 
     // Check if email belongs to existing user
     const user = await User.findOne({ email });
@@ -372,26 +373,26 @@ exports.inviteMember = async (req, res) => {
     group.members.push({
       email,
       userId: user?._id || null,
-      status: "pending",
-      role: "member",
+      status: 'pending',
+      role: 'member',
     });
 
     await group.save();
 
     await GroupActivity.create({
       groupId,
-      type: "invite",
+      type: 'invite',
       actorId: inviterId,
       data: { email },
     });
 
     // 🔔 Notification for Invited User
     if (user) {
-      const Notification = require("../models/Notification");
+      const Notification = require('../models/Notification');
       await Notification.create({
         recipient: user._id,
-        type: "Group",
-        title: "Group Invite ✉️",
+        type: 'Group',
+        title: 'Group Invite ✉️',
         message: `${req.user.firstName} invited you to join "${group.name}"`,
         relatedId: group._id,
       });
@@ -399,9 +400,9 @@ exports.inviteMember = async (req, res) => {
 
     // TODO: send email later
 
-    res.json({ message: "Invite sent successfully", group });
+    res.json({ message: 'Invite sent successfully', group });
   } catch (err) {
-    console.error("Invite error:", err);
+    reportError('Invite error:', err);
     res.status(500).json({ message: err.message });
   }
 };
@@ -412,19 +413,19 @@ exports.acceptInvite = async (req, res) => {
     const email = req.user.email;
     const { groupId } = req.body;
 
-    const groups = await Group.find({ "members.email": email, _id: groupId });
+    const groups = await Group.find({ 'members.email': email, _id: groupId });
 
     groups.forEach(async (g) => {
       const member = g.members.find((m) => m.email === email);
 
-      if (member && member.status === "pending") {
-        member.status = "accepted";
+      if (member && member.status === 'pending') {
+        member.status = 'accepted';
         member.userId = userId;
         await g.save();
       }
     });
 
-    res.json({ message: "Invites accepted successfully" });
+    res.json({ message: 'Invites accepted successfully' });
   } catch (err) {
     res.status(500).json({ message: err.message });
   }
@@ -437,7 +438,7 @@ exports.getGroupActivity = async (req, res) => {
     const activities = await GroupActivity.find({ groupId })
       .sort({ createdAt: -1 })
       .limit(50)
-      .populate("actorId", "firstName email");
+      .populate('actorId', 'firstName email');
 
     res.json(activities);
   } catch (err) {

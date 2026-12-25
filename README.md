@@ -1,5 +1,7 @@
 # FinPal
 
+[Phase 7 verification, migration and release checklist](audit/RELEASE.md)
+
 [Import bank statements and review duplicates](audit/IMPORTS.md)
 
 [Responsive app implementation and browser tests](audit/IMPLEMENTATION.md)
@@ -43,8 +45,10 @@ FinPal is a comprehensive personal finance application designed to help users tr
 3.  Create a `.env` file in the `server` directory with the following variables:
     ```env
     MONGODB_URI="your_mongodb_connection_string"
-    GEMINI_API_KEY="your_gemini_api_key"
+    GOOGLE_API_KEY="your_gemini_api_key"
     JWT_SECRET="your_strong_secret_jwt_key"
+    EMAIL_PROVIDER="brevo"
+    CRON_SECRET="unique_random_scheduler_secret"
     PORT=5001
     FRONTEND_URL="http://localhost:5173"
     ```

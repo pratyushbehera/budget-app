@@ -1,8 +1,8 @@
-const express = require("express");
+const express = require('express');
 const router = express.Router();
-const protect = require("../middleware/authMiddleware");
-const { generateWeeklyInsights } = require("../controllers/insightController");
+const protect = require('../middleware/authMiddleware');
+const { generateWeeklyInsights } = require('../controllers/insightController');
 
-router.post("/generate", protect, generateWeeklyInsights);
+router.post('/generate', protect, generateWeeklyInsights);
 
 module.exports = router;

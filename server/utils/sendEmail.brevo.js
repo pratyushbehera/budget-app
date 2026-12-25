@@ -1,4 +1,5 @@
-const nodemailer = require("nodemailer");
+const reportError = require('../utils/reportError');
+const nodemailer = require('nodemailer');
 
 const transporter = nodemailer.createTransport({
   host: process.env.BREVO_SMTP_HOST,
@@ -19,7 +20,7 @@ const sendEmail = async ({ to, subject, html }) => {
       html,
     });
   } catch (err) {
-    console.log(err?.message);
+    reportError('Send email', err);
   }
 };
 

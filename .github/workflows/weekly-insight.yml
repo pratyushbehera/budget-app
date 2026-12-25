@@ -12,6 +12,6 @@ jobs:
     steps:
       - name: Call Weekly Insight API
         run: |
-          curl -X POST "${{ secrets.BACKEND_URL }}/api/notifications/cron/weekly-insight" \
+          curl --fail-with-body -X POST "${{ secrets.BACKEND_URL }}/api/notifications/cron/weekly-insight" \
           -H "Content-Type: application/json" \
           -H "x-cron-secret: ${{ secrets.CRON_SECRET }}"

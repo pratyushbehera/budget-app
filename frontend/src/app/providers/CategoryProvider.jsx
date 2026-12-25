@@ -6,7 +6,7 @@ import { setCategory } from "../store/categorySlice";
 export function CategoryProvider({ children }) {
   const dispatch = useDispatch();
   const { user } = useSelector((state) => state.auth);
-  const { data: categoryList, error } = useCategory(user?._id);
+  const { data: categoryList } = useCategory(user?._id);
 
   useEffect(() => {
     if (categoryList) {
@@ -14,9 +14,6 @@ export function CategoryProvider({ children }) {
     }
   }, [categoryList, user, dispatch]);
 
-  if (error) {
-    console.error("Failed to fetch categories:", error.message);
-  }
 
   return <>{children}</>;
 }

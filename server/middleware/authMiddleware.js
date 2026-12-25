@@ -1,25 +1,19 @@
-const jwt = require("jsonwebtoken");
-const User = require("../models/User");
+const jwt = require('jsonwebtoken');
+const User = require('../models/User');
 
-const protect = async (req, res, next) => {
-  let token;
-
-  if (
-    req.headers.authorization &&
-    req.headers.authorization.startsWith("Bearer")
-  ) {
-    try {
-      token = req.headers.authorization.split(" ")[1];
-      const decoded = jwt.verify(token, process.env.JWT_SECRET);
-      req.user = await User.findById(decoded.id).select("-password");
-      return next();
-    } catch (error) {
-      console.error(error);
-      return res.status(401).json({ message: "Not authorized, token failed" });
-    }
+module.exports = async function protect(req, res, next) {
+  const match = /^Bearer (\S+)$/i.exec(req.headers.authorization || '');
+  if (!match) return res.status(401).json({ message: 'Sign in required' });
+  let decoded;
+  try {
+    decoded = jwt.verify(match[1], process.env.JWT_SECRET);
+  } catch {
+    return res.status(401).json({ message: 'Session expired' });
   }
-
-  return res.status(401).json({ message: "Not authorized, no token" });
+  if (typeof decoded.id !== 'string' || !/^[a-f0-9]{24}$/i.test(decoded.id))
+    return res.status(401).json({ message: 'Invalid session' });
+  // A database failure is a server error. Keep the client session intact.
+  req.user = await User.findById(decoded.id).select('-password');
+  if (!req.user) return res.status(401).json({ message: 'Account unavailable' });
+  return next();
 };
-
-module.exports = protect;

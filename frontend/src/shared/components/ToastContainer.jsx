@@ -11,30 +11,30 @@ export function ToastContainer() {
 
   const getStyles = (type) => {
     switch (type) {
-      case "error":
-        return {
-          gradient: "from-red-500/90 to-red-600/90",
-          Icon: XCircle,
-          text: "text-white",
-        };
-      case "warning":
-        return {
-          gradient: "from-yellow-500/90 to-amber-600/90",
-          Icon: AlertTriangle,
-          text: "text-black",
-        };
-      case "success":
-        return {
-          gradient: "from-green-500/90 to-emerald-600/90",
-          Icon: CheckCircle,
-          text: "text-white",
-        };
-      default:
-        return {
-          gradient: "from-blue-500/90 to-indigo-600/90",
-          Icon: Info,
-          text: "text-white",
-        };
+    case "error":
+      return {
+        gradient: "from-red-500/90 to-red-600/90",
+        Icon: XCircle,
+        text: "text-white",
+      };
+    case "warning":
+      return {
+        gradient: "from-yellow-500/90 to-amber-600/90",
+        Icon: AlertTriangle,
+        text: "text-black",
+      };
+    case "success":
+      return {
+        gradient: "from-green-500/90 to-emerald-600/90",
+        Icon: CheckCircle,
+        text: "text-white",
+      };
+    default:
+      return {
+        gradient: "from-blue-500/90 to-indigo-600/90",
+        Icon: Info,
+        text: "text-white",
+      };
     }
   };
 

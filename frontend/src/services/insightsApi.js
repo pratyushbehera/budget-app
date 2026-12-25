@@ -26,7 +26,6 @@ export const useWeeklyInsightsQuery = () => {
 
       const { currentWeekTransactions, previousWeekTransactions } =
         splitWeeklyTransactions(transactions);
-      console.log(res);
       // Guardrail: insufficient data
       if (
         currentWeekTransactions.length === 0 ||

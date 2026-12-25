@@ -12,6 +12,6 @@ jobs:
     steps:
       - name: Call Daily Reminder API
         run: |
-          curl -X POST "${{ secrets.BACKEND_URL }}/api/notifications/cron/daily-reminder" \
+          curl --fail-with-body -X POST "${{ secrets.BACKEND_URL }}/api/notifications/cron/daily-reminder" \
           -H "Content-Type: application/json" \
           -H "x-cron-secret: ${{ secrets.CRON_SECRET }}"

@@ -3,7 +3,7 @@ const controller = require('../controllers/accountController');
 router.use(require('../middleware/authMiddleware'));
 router.get('/', controller.list);
 router.post('/', controller.create);
-router.put("/:id", controller.update);
+router.put('/:id', controller.update);
 router.put('/:id/default', controller.choose);
 router.get('/transfers', controller.history);
 router.post('/transfers', controller.transfer);

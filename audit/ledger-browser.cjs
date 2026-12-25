@@ -6,10 +6,6 @@ const Category = require("../server/models/Category");
 const Group = require("../server/models/Group");
 
 module.exports = async function checkBrowser({ app, server, token, user, friends }) {
-  process.env.EMAIL_PROVIDER = "brevo";
-  for (const [path, name] of Object.entries({
-    auth:"auth", categories:"category", plans:"plan", groups:"group",
-  })) app.use("/api/"+path, require("../server/routes/"+name+"Routes"));
   await Category.create({name:"Food",type:"Expense",group:"Needs",userId:user.id});
   await Plan.create({userId:user.id,data:{Food:1000}});
   const group = await Group.create({name:"Road trip",createdBy:user.id,

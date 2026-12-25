@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useDispatch, useSelector } from "react-redux";
 import { useNavigate } from "react-router-dom";
-import { LogOut, User as UserIcon, Bell, Sun, Moon } from "lucide-react";
+import { LogOut, User as UserIcon } from "lucide-react";
 
 import { logout } from "../../features/auth/authSlice";
 import { useToast } from "../../contexts/ToastContext";

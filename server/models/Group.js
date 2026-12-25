@@ -1,9 +1,9 @@
-const mongoose = require("mongoose");
+const mongoose = require('mongoose');
 
 const GroupMemberSchema = new mongoose.Schema({
   userId: {
     type: mongoose.Schema.Types.ObjectId,
-    ref: "User",
+    ref: 'User',
     default: null, // user may not exist yet (future invite)
   },
   email: {
@@ -12,13 +12,13 @@ const GroupMemberSchema = new mongoose.Schema({
   },
   role: {
     type: String,
-    enum: ["admin", "member"],
-    default: "member",
+    enum: ['admin', 'member'],
+    default: 'member',
   },
   status: {
     type: String,
-    enum: ["accepted", "pending"],
-    default: "pending",
+    enum: ['accepted', 'pending'],
+    default: 'pending',
   },
 });
 
@@ -31,17 +31,17 @@ const GroupSchema = new mongoose.Schema(
     },
     description: {
       type: String,
-      default: "",
+      default: '',
       trim: true,
     },
     createdBy: {
       type: mongoose.Schema.Types.ObjectId,
-      ref: "User",
+      ref: 'User',
       required: true,
     },
     members: [GroupMemberSchema], // initial empty; creator becomes admin
   },
-  { timestamps: true }
+  { timestamps: true },
 );
 
-module.exports = mongoose.model("Group", GroupSchema);
+module.exports = mongoose.model('Group', GroupSchema);

@@ -118,10 +118,10 @@ export const FloatingNavigation = () => {
         duration-200
         ease-in-out
         ${
-          isOpen
-            ? "rotate-90 scale-0 opacity-0"
-            : "rotate-0 scale-100 opacity-100"
-        }
+    isOpen
+      ? "rotate-90 scale-0 opacity-0"
+      : "rotate-0 scale-100 opacity-100"
+    }
       `}
             />
 
@@ -134,10 +134,10 @@ export const FloatingNavigation = () => {
         duration-200
         ease-in-out
         ${
-          isOpen
-            ? "rotate-0 scale-100 opacity-100"
-            : "-rotate-90 scale-0 opacity-0"
-        }
+    isOpen
+      ? "rotate-0 scale-100 opacity-100"
+      : "-rotate-90 scale-0 opacity-0"
+    }
       `}
             />
           </span>
@@ -208,14 +208,14 @@ const NavItem = ({ item, Icon, onNavigate }) => {
         duration-200
 
         ${
-          isActive
-            ? `
+    isActive
+      ? `
               bg-primary-50
               text-primary-600
               dark:bg-primary-900/20
               dark:text-primary-400
             `
-            : `
+      : `
               text-gray-600
               hover:bg-gray-100
               hover:text-gray-900
@@ -223,7 +223,7 @@ const NavItem = ({ item, Icon, onNavigate }) => {
               dark:hover:bg-gray-800
               dark:hover:text-white
             `
-        }
+    }
       `}
     >
       <Icon size={18} />

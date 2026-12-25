@@ -29,7 +29,7 @@ const resetPasswordEmail = ({ firstName, resetUrl }) => `
             <!-- Body -->
             <tr>
               <td style="padding:24px;color:#374151;font-size:14px;line-height:1.6;">
-                <p>Hi ${firstName || "there"},</p>
+                <p>Hi ${firstName || 'there'},</p>
 
                 <p>
                   We received a request to reset your <strong>FinPal</strong>

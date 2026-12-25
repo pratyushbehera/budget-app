@@ -50,7 +50,7 @@ export default function VerifyEmailPage() {
           });
         }
       });
-  }, [email]);
+  }, [email, addToast, resendMutation]);
 
   const handleVerify = async (e) => {
     e.preventDefault();

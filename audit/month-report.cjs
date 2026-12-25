@@ -3,8 +3,6 @@ const { Plan, Transaction } = require('../server/models/Budget');
 const { monthReport } = require('../server/utils/monthReport');
 
 module.exports = async function testReports({app, alex, riya, a, category, income}) {
-  app.use('/api/dashboard', require('../server/routes/dashboardRoutes'));
-  app.use('/api/v1/plans', require('../server/routes/rolloverRoutes'));
   const userId = a.id;
   const plan = await Plan.create({userId,data:{Food:100, Pay:500}});
   const add = (date, amount, cat=category) => Transaction.create({
@@ -17,6 +15,9 @@ module.exports = async function testReports({app, alex, riya, a, category, incom
   await add('2024-02-01',30);
   const get = () => alex('GET','dashboard?month=2024-01');
   const result = await get();
+  const single = await alex("GET","dashboard?startDate=2023-12-31&endDate=2023-12-31");
+  assert.equal(single.overview.totalExpense,20.01);
+  assert.equal(single.overview.totalIncome,500);
   assert.equal(result.monthlyTrend.yoy.spendChangePercent,50);
   assert.equal(result.report.available,7999);
   assert.equal(result.report.budget,10000);

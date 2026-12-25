@@ -1,15 +1,7 @@
-import { createContext, useContext, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { themeConfig } from "../themes/theme.config";
 
-const ThemeContext = createContext();
-
-export function useTheme() {
-  const context = useContext(ThemeContext);
-  if (!context) {
-    throw new Error("useTheme must be used within a ThemeProvider");
-  }
-  return context;
-}
+import { ThemeContext } from "./ThemeContext";
 
 export function ThemeProvider({ children }) {
   const [theme, setTheme] = useState(() => {

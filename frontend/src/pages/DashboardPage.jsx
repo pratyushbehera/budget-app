@@ -1,5 +1,5 @@
 import { MonthlyReport } from "../features/dashboard/components/MonthlyReport";
-import { useState } from "react";
+import { lazy, Suspense, useState } from "react";
 import { useSelector } from "react-redux";
 import { useNavigate, useOutletContext } from "react-router-dom";
 import { ChevronRight } from "lucide-react";
@@ -12,7 +12,6 @@ import { AccountCards } from "../features/accounts/components/AccountCards";
 import { PendingInviteBanner } from "../features/group/components/PendingInviteBanner";
 import { PendingRecurringCard } from "../features/recurring/components/PendingRecurringCard";
 import { CategorySpendChart } from "../features/dashboard/components/CategorySpendChart";
-import { MonthlySpendCard } from "../features/dashboard/components/MonthlySpendChart";
 import { Landscape } from "../shared/components/Landscape";
 import { DateRangePicker } from "../shared/components/DateRangePicker";
 import { ActivityRow } from "../features/transactions/components/ActivityRow";
@@ -20,10 +19,14 @@ import { formatCurrency } from "../shared/utils/formatCurrency";
 import { todayISO } from "../shared/utils/formatDate";
 import { Sheet } from "../shared/components/Sheet";
 
+const MonthlySpendCard = lazy(() => import("../features/dashboard/components/MonthlySpendChart")
+  .then(module => ({ default: module.MonthlySpendCard })));
+
 export default function DashboardPage() {
   const navigate = useNavigate();
   const { hidden, add } = useOutletContext();
   const [detail, setDetail] = useState(null);
+  const [charts, setCharts] = useState(false);
   const { selectedMonth: month, startDate, endDate, dateMode } = useSelector(s => s.app);
   const categories = useSelector(s => s.category.category) || [];
   const groups = useSelector(s => s.group.groups) || [];
@@ -79,7 +82,7 @@ export default function DashboardPage() {
     </details>
     {!hidden && pending.length > 0 && <PendingRecurringCard items={pending} />}
     {invites.length > 0 && <PendingInviteBanner pendingCount={invites.length} />}
-    {!hidden && data?.overview && <details className="fp-more">
+    {!hidden && data?.overview && <details className="fp-more" onToggle={event => setCharts(event.currentTarget.open)}>
       <summary>Income, savings and spending trends</summary>
       <div className="fp-ui"><div className="fp-amounts">
         {["totalIncome", "totalExpense", "savings"].map((key, i) =>
@@ -88,7 +91,7 @@ export default function DashboardPage() {
         <div><small>Top category</small>{data.overview.topCategory}</div>
       </div></div>
       <div className="grid gap-4 mt-4 lg:grid-cols-4">
-        {data.monthlyTrend && <MonthlySpendCard monthlyTrend={data.monthlyTrend} />}
+        {charts && data.monthlyTrend && <Suspense fallback={<p>Loading trends…</p>}><MonthlySpendCard monthlyTrend={data.monthlyTrend} /></Suspense>}
         <CategorySpendChart data={data.categoryPlanUsage} />
       </div>
     </details>}

@@ -1,4 +1,4 @@
-const { Plan } = require("../models/Budget");
+const { Plan } = require('../models/Budget');
 
 exports.getPlans = async (req, res) => {
   try {
@@ -12,7 +12,7 @@ exports.getPlans = async (req, res) => {
 exports.savePlans = async (req, res) => {
   try {
     const data = req.body;
-    let plan = await Plan.findOne({ userId: req.user.id });
+    const plan = await Plan.findOne({ userId: req.user.id });
 
     if (plan) {
       plan.data = data;
@@ -38,7 +38,7 @@ exports.rollover = async (req, res) => {
   const userId = req.user.id;
   const plan = await Plan.findOne({ userId });
   if (!plan) return res.status(404).json({ message: 'Create a plan first' });
-  const key = 'rolloverBases.' + month;
+  const key = `rolloverBases.${  month}`;
   if (enabled) {
     if (!Number.isSafeInteger(base) || base <= 0 || base !== baseBudget(await Category.find({ userId }), plan))
       return res.status(409).json({ message: 'Budget changed. Refresh the report.' });

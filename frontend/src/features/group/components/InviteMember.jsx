@@ -39,7 +39,7 @@ const InviteMemberModal = ({ groupId, onClose }) => {
             message: err?.message || "Failed to send invitation.",
           });
         },
-      }
+      },
     );
   };
 

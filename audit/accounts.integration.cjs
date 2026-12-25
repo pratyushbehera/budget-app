@@ -8,7 +8,7 @@ const { once } = require('node:events');
 const { randomUUID } = require('node:crypto');
 const serverRequire = require('node:module').createRequire(require.resolve('../server/package.json'));
 const mongoose = serverRequire('mongoose');
-const express = serverRequire('express');
+
 const jwt = serverRequire('jsonwebtoken');
 const User = require('../server/models/User');
 const Category = require('../server/models/Category');
@@ -34,17 +34,17 @@ async function run() {
       if (i === 149) throw new Error('Test mongod startup timeout');
       await new Promise(resolve => setTimeout(resolve, 100));
     }
-    await mongoose.connect(`mongodb://127.0.0.1:${port}/finpal_test`);
+    process.env.MONGODB_URI = `mongodb://127.0.0.1:${port}/finpal_test`;
+    await require("../server/config/db")();
     await Promise.all([Account.init(), Transfer.init(), Transaction.init()]);
     process.env.JWT_SECRET = randomUUID();
-    const app = express();
-    app.use(express.json());
-    app.use('/api/v1/imports', require('../server/routes/importRoutes'));
-    app.use('/api/v1/accounts', require('../server/routes/accountRoutes'));
-    app.use('/api/transactions', require('../server/routes/transactionRoutes'));
-    app.use('/api', require('../server/routes/recurringRoutes'));
+    process.env.EMAIL_PROVIDER = 'brevo';
+    const app = require('../server/index');
     server = app.listen(0, '127.0.0.1');
     await once(server, 'listening');
+    const anon = await fetch(`http://127.0.0.1:${server.address().port}/api/ai/chat`,{method:'POST'});
+    assert.equal(anon.status,401);
+    assert.match(anon.headers.get('cache-control'),/no-store/);
     const users = await Promise.all(['Alex', 'Riya'].map(firstName => User.create({
       firstName, lastName:'Example', email:firstName+'@example.test', password:randomUUID(),
     })));
@@ -64,6 +64,9 @@ async function run() {
     const category = await Category.create({userId:a.id,name:'Food',type:'Expense',group:'Needs'});
     const income = await Category.create({userId:a.id,name:'Pay',type:'Income',group:'Income'});
     const tx = {id:'meal',category:'Food',categoryId:category.id,amount:12.34,date:'2026-01-15'};
+    await riya("POST","transactions",{...tx,accountId:null},400);
+    await alex("POST","transactions",{...tx,amount:1.001,accountId:null},400);
+    await alex("POST","transactions",{...tx,date:"2025-02-29"},400);
     await alex('POST','transactions',{...tx,id:'old'},201);
     const create = async (client,name,type,openingPaise) =>
       (await client('POST',base,{name,type,openingPaise},201)).account._id;
@@ -146,9 +149,23 @@ async function run() {
     await totals({Bank:10000,Wallet:-1335});
     assert.equal(await Transaction.countDocuments({recurringInstanceId:instance.id}),1);
     assert.equal((await RecurringInstance.findById(instance.id)).status,'approved');
-    console.log('PASS recurring approval charged once');
+    await RecurringInstance.updateOne({_id:instance.id},{$set:{status:'pending',transactionId:null}});
+    assert.equal((await alex('POST',approve,{})).recovered,true);
+    await totals({Bank:10000,Wallet:-1335});
+    const {runRecurringCron} = require('../server/jobs/recurringCron');
+    await runRecurringCron();
+    assert.equal((await RecurringRule.findById(rule.id)).nextRunAt,'2026-01-22');
+    assert.equal((await RecurringInstance.findById(instance.id)).status,'approved');
+    console.log('PASS recurring approval charged once and schedule advanced');
     await require("./month-report.cjs")({app, alex, riya, a, category, income});
     await require("./imports.cjs")({alex, riya, bank, category, income, totals});
+    const jobs = require("../server/jobs/notificationJobs");
+    const Notification = require("../server/models/Notification");
+    await jobs.runDailyReminder(new Date("2024-03-14T10:00:00Z"));
+    assert.equal(await Notification.countDocuments({recipient:a.id,type:"Reminder"}),0);
+    await jobs.runWeeklyInsight(new Date("2024-03-14T10:00:00Z"));
+    assert.match((await Notification.findOne({recipient:a.id,type:"Insight"})).message,/₹21\.00/);
+    console.log("PASS real app export, private API headers and notification accounting");
     if (process.env.CHECK_BROWSER === '1') {
       const user = await User.create({firstName:'Sam',lastName:'Example',
         email:'sam@example.test',password:randomUUID(),isVerified:true});

@@ -3,7 +3,7 @@ import { Routes, Route, Navigate } from "react-router-dom";
 import { useSelector } from "react-redux";
 
 import ProtectedLayout from "../layouts/ProtectedLayout";
-import CookBookPage from "../../pages/CookBookPage";
+const CookBookPage = lazy(() => import("@pages/CookBookPage"));
 
 // Lazy pages
 const HomePage = lazy(() => import("@pages/HomePage"));

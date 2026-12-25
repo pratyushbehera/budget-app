@@ -58,17 +58,17 @@ export const NotificationPopover = () => {
 
   const getTypeColor = (type) => {
     switch (type) {
-      case "Reminder":
-        return "bg-amber-200 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300";
+    case "Reminder":
+      return "bg-amber-200 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300";
 
-      case "Insight":
-        return "bg-purple-200 text-purple-800 dark:bg-purple-900/40 dark:text-purple-300";
+    case "Insight":
+      return "bg-purple-200 text-purple-800 dark:bg-purple-900/40 dark:text-purple-300";
 
-      case "Group":
-        return "bg-blue-200 text-blue-800 dark:bg-blue-900/40 dark:text-blue-300";
+    case "Group":
+      return "bg-blue-200 text-blue-800 dark:bg-blue-900/40 dark:text-blue-300";
 
-      default:
-        return "bg-gray-200 text-gray-800 dark:bg-gray-800/40 dark:text-gray-300";
+    default:
+      return "bg-gray-200 text-gray-800 dark:bg-gray-800/40 dark:text-gray-300";
     }
   };
 
@@ -214,10 +214,10 @@ export const NotificationPopover = () => {
                         hover:bg-gray-200
                         dark:hover:bg-white/5
                         ${
-                          !n.isRead
-                            ? "bg-primary-50/50 dark:bg-primary-900/10"
-                            : ""
-                        }
+                    !n.isRead
+                      ? "bg-primary-50/50 dark:bg-primary-900/10"
+                      : ""
+                    }
                       `}
                     >
                       <div className="flex gap-4">

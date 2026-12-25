@@ -1,7 +1,6 @@
 import { useEffect, useState } from "react";
 import { Outlet, useLocation, useMatch, useNavigate } from "react-router-dom";
 import { ArrowLeftRight, Eye, EyeOff, Home, Menu, Moon, PieChart, Plus, Sun, Users, Waves } from "lucide-react";
-import { useQueryClient } from "@tanstack/react-query";
 import { useSelector } from "react-redux";
 import { useTheme } from "../../contexts/ThemeContext";
 import { useAuth } from "../../contexts/AuthContext";
@@ -22,10 +21,19 @@ export default function ProtectedLayout() {
   const navigate = useNavigate();
   const { theme, toggleTheme } = useTheme();
   const { user, logout } = useAuth();
-  const cache = useQueryClient();
   const { dateMode, selectedMonth } = useSelector(s => s.app);
   const [sheet, setSheet] = useState(null);
   const [hidden, setHidden] = useState(false);
+  const [offline, setOffline] = useState(!navigator.onLine);
+  useEffect(() => {
+    const update = () => setOffline(!navigator.onLine);
+    window.addEventListener("online", update);
+    window.addEventListener("offline", update);
+    return () => {
+      window.removeEventListener("online", update);
+      window.removeEventListener("offline", update);
+    };
+  }, []);
   const home = pathname === "/dashboard";
   const close = () => setSheet(null);
   useEffect(() => {
@@ -50,6 +58,7 @@ export default function ProtectedLayout() {
             <button aria-label="Switch theme" onClick={toggleTheme}>{theme === "light" ? <Moon /> : <Sun />}</button>
           </header>
         </div>
+        {offline && <p role="status" className="p-3 text-center">Offline · Balances may be out of date. Reconnect to save changes.</p>}
         <Outlet context={{ hidden, add: () => setSheet("add") }} />
       </main>
       <div className="fp-ui">
@@ -69,7 +78,7 @@ export default function ProtectedLayout() {
         {[["Profile", "/profile"], ["Categories", "/categories"], ["AI chat", "/ai-chat"]].map(([title, path]) =>
           <button key={path} className="row" onClick={() => { close(); navigate(path); }}>{title}</button>,
         )}
-        <button className="row" onClick={() => { logout(); cache.clear(); navigate("/", { replace: true }); }}>Log out</button>
+        <button className="row" onClick={() => { logout(); navigate("/", { replace: true }); }}>Log out</button>
       </Sheet>}
     </div>
   );

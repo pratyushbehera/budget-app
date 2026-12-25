@@ -36,10 +36,9 @@ const CreateGroupModal = ({ onClose }) => {
           });
           onClose();
         },
-      }
+      },
     );
   };
-  console.log("xxx", errors);
   return (
     <Modal onClose={onClose}>
       <Modal.Header>Create Group</Modal.Header>

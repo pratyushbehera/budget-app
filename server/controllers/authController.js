@@ -1,15 +1,16 @@
-const User = require("../models/User");
-const crypto = require("crypto");
-const jwt = require("jsonwebtoken");
-const { DEFAULT_CATEGORIES } = require("../utils/defaultCategories");
-const Category = require("../models/Category");
+const reportError = require('../utils/reportError');
+const User = require('../models/User');
+const crypto = require('crypto');
+const jwt = require('jsonwebtoken');
+const { DEFAULT_CATEGORIES } = require('../utils/defaultCategories');
+const Category = require('../models/Category');
 const JWT_SECRET = process.env.JWT_SECRET;
-const sendEmail = require("../utils/sendEmail");
-const resetPasswordEmail = require("../utils/emailTemplates/resetPasswordEmail");
-const verifyEmailOtp = require("../utils/emailTemplates/verifyEmailOtp");
+const sendEmail = require('../utils/sendEmail');
+const resetPasswordEmail = require('../utils/emailTemplates/resetPasswordEmail');
+const verifyEmailOtp = require('../utils/emailTemplates/verifyEmailOtp');
 
 const generateToken = (id) =>
-  jwt.sign({ id }, JWT_SECRET, { expiresIn: "24h" });
+  jwt.sign({ id }, JWT_SECRET, { expiresIn: '24h' });
 
 exports.registerUser = async (req, res) => {
   const { firstName, lastName, email, password } = req.body;
@@ -17,7 +18,7 @@ exports.registerUser = async (req, res) => {
   try {
     const userExists = await User.findOne({ email });
     if (userExists)
-      return res.status(400).json({ message: "User already exists" });
+      return res.status(400).json({ message: 'User already exists' });
 
     const user = await User.create({
       firstName,
@@ -32,7 +33,7 @@ exports.registerUser = async (req, res) => {
       const bulkCategories = [];
 
       for (const [group, names] of Object.entries(DEFAULT_CATEGORIES)) {
-        const type = group === "Income" ? "Income" : "Expense";
+        const type = group === 'Income' ? 'Income' : 'Expense';
         names.forEach((name) => {
           bulkCategories.push({
             userId: user._id,
@@ -48,14 +49,14 @@ exports.registerUser = async (req, res) => {
 
       await sendEmail({
         to: user.email,
-        subject: "Verify your FinPal email",
+        subject: 'Verify your FinPal email',
         html: verifyEmailOtp({ firstName, otp }),
       });
 
       res.status(201).json({
-        message: "Account created. Please verify your email.",
+        message: 'Account created. Please verify your email.',
       });
-      Category.insertMany(bulkCategories).catch(console.error);
+      Category.insertMany(bulkCategories).catch(err => reportError('Create default categories', err));
     }
   } catch (error) {
     res.status(500).json({ message: error.message });
@@ -70,7 +71,7 @@ exports.loginUser = async (req, res) => {
     if (user && (await user.matchPassword(password))) {
       if (!user.isVerified) {
         return res.status(403).json({
-          message: "Please verify your email to continue",
+          message: 'Please verify your email to continue',
           requiresVerification: true,
         });
       }
@@ -83,7 +84,7 @@ exports.loginUser = async (req, res) => {
         token: generateToken(user._id),
       });
     } else {
-      res.status(401).json({ message: "Invalid email or password" });
+      res.status(401).json({ message: 'Invalid email or password' });
     }
   } catch (error) {
     res.status(500).json({ message: error.message });
@@ -92,8 +93,8 @@ exports.loginUser = async (req, res) => {
 
 exports.getProfile = async (req, res) => {
   try {
-    const user = await User.findById(req.user.id).select("-password");
-    if (!user) return res.status(404).json({ message: "User not found" });
+    const user = await User.findById(req.user.id).select('-password');
+    if (!user) return res.status(404).json({ message: 'User not found' });
     res.json(user);
   } catch (error) {
     res.status(500).json({ message: error.message });
@@ -103,7 +104,7 @@ exports.getProfile = async (req, res) => {
 exports.updateProfile = async (req, res) => {
   try {
     const user = await User.findById(req.user.id);
-    if (!user) return res.status(404).json({ message: "User not found" });
+    if (!user) return res.status(404).json({ message: 'User not found' });
 
     user.firstName = req.body.firstName || user.firstName;
     user.lastName = req.body.lastName || user.lastName;
@@ -120,7 +121,7 @@ exports.updateProfile = async (req, res) => {
     });
   } catch (error) {
     if (error.code === 11000)
-      res.status(400).json({ message: "Email already exists" });
+      res.status(400).json({ message: 'Email already exists' });
     else res.status(500).json({ message: error.message });
   }
 };
@@ -135,7 +136,7 @@ exports.forgotPassword = async (req, res) => {
     if (!user) {
       return res.json({
         message:
-          "If an account with that email exists, a password reset link has been sent.",
+          'If an account with that email exists, a password reset link has been sent.',
       });
     }
 
@@ -152,20 +153,20 @@ exports.forgotPassword = async (req, res) => {
 
     await sendEmail({
       to: user.email,
-      subject: "FinPal – Password Reset",
+      subject: 'FinPal – Password Reset',
       html,
     });
 
     res.json({
-      message: "Password reset link sent",
-      ...(process.env.NODE_ENV === "development" && {
+      message: 'Password reset link sent',
+      ...(process.env.NODE_ENV === 'development' && {
         resetToken,
         resetUrl,
       }),
     });
   } catch (error) {
-    console.error(error);
-    res.status(500).json({ message: "Email could not be sent" });
+    reportError('authController', error);
+    res.status(500).json({ message: 'Email could not be sent' });
   }
 };
 
@@ -173,7 +174,7 @@ exports.resetPassword = async (req, res) => {
   const { token, password } = req.body;
 
   try {
-    const hashedToken = crypto.createHash("sha256").update(token).digest("hex");
+    const hashedToken = crypto.createHash('sha256').update(token).digest('hex');
 
     const user = await User.findOne({
       resetPasswordToken: hashedToken,
@@ -182,7 +183,7 @@ exports.resetPassword = async (req, res) => {
 
     if (!user) {
       return res.status(400).json({
-        message: "Token is invalid or has expired",
+        message: 'Token is invalid or has expired',
       });
     }
 
@@ -192,9 +193,9 @@ exports.resetPassword = async (req, res) => {
 
     await user.save();
 
-    res.json({ message: "Password reset successful" });
+    res.json({ message: 'Password reset successful' });
   } catch (error) {
-    console.error(error);
+    reportError('authController', error);
     res.status(500).json({ message: error.message });
   }
 };
@@ -206,18 +207,18 @@ exports.verifyEmail = async (req, res) => {
 
   if (!user) {
     return res.status(400).json({
-      message: "Invalid or expired OTP",
+      message: 'Invalid or expired OTP',
     });
   }
 
   // Check OTP expiry
   if (!user.emailOtpExpire || user.emailOtpExpire < Date.now()) {
     return res.status(400).json({
-      message: "OTP has expired. Please request a new one.",
+      message: 'OTP has expired. Please request a new one.',
     });
   }
 
-  const hashedOtp = crypto.createHash("sha256").update(otp).digest("hex");
+  const hashedOtp = crypto.createHash('sha256').update(otp).digest('hex');
 
   // ❌ Wrong OTP
   if (user.emailOtp !== hashedOtp) {
@@ -231,7 +232,7 @@ exports.verifyEmail = async (req, res) => {
     await user.save({ validateBeforeSave: false });
 
     return res.status(400).json({
-      message: "Invalid OTP",
+      message: 'Invalid OTP',
     });
   }
 
@@ -244,7 +245,7 @@ exports.verifyEmail = async (req, res) => {
   await user.save();
 
   res.json({
-    message: "Email verified successfully",
+    message: 'Email verified successfully',
     token: generateToken(user._id),
   });
 };
@@ -253,27 +254,27 @@ exports.resendEmailOtp = async (req, res) => {
   const { email } = req.body;
 
   const user = await User.findOne({ email });
-  if (!user || user.isVerified) return res.json({ message: "Done" });
+  if (!user || user.isVerified) return res.json({ message: 'Done' });
 
   const otp = user.generateEmailOtp();
   await user.save({ validateBeforeSave: false });
 
   await sendEmail({
     to: user.email,
-    subject: "Verify your FinPal email",
+    subject: 'Verify your FinPal email',
     html: verifyEmailOtp({ firstName: user.firstName, otp }),
   });
 
-  res.json({ message: "OTP sent" });
+  res.json({ message: 'OTP sent' });
 };
 
 exports.generateDeveloperKey = async (req, res) => {
   try {
-    const token = jwt.sign({ id: req.user.id }, JWT_SECRET, { expiresIn: "365d" });
+    const token = jwt.sign({ id: req.user.id }, JWT_SECRET, { expiresIn: '365d' });
     res.json({
       token,
-      expiresIn: "1 year",
-      message: "This key is long-lived. Please keep it secure."
+      expiresIn: '1 year',
+      message: 'This key is long-lived. Please keep it secure.',
     });
   } catch (error) {
     res.status(500).json({ message: error.message });

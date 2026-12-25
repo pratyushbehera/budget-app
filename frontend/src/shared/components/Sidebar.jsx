@@ -1,5 +1,4 @@
 import { NavLink } from "react-router-dom";
-import { useState } from "react";
 import {
   LayoutDashboard,
   CreditCard,
@@ -152,20 +151,20 @@ export const Sidebar = ({ isCollapsed, onToggle }) => {
                   duration-200
 
                   ${
-                    isCollapsed
-                      ? "h-12 w-12 justify-center mx-auto"
-                      : "gap-4 px-4 py-3.5"
-                  }
+              isCollapsed
+                ? "h-12 w-12 justify-center mx-auto"
+                : "gap-4 px-4 py-3.5"
+              }
 
                   ${
-                    isActive
-                      ? `
+              isActive
+                ? `
                         bg-primary-500
                         text-white
                         shadow-lg
                         shadow-primary-500/20
                       `
-                      : `
+                : `
                         text-gray-500
                         hover:bg-gray-100
                         hover:text-gray-900
@@ -173,7 +172,7 @@ export const Sidebar = ({ isCollapsed, onToggle }) => {
                         dark:hover:bg-gray-800/60
                         dark:hover:text-white
                       `
-                  }
+              }
                 `}
               >
                 {({ isActive }) => (
@@ -188,10 +187,10 @@ export const Sidebar = ({ isCollapsed, onToggle }) => {
                         group-hover:scale-110
 
                         ${
-                          isActive
-                            ? "text-white"
-                            : "text-gray-400 group-hover:text-primary-500"
-                        }
+                  isActive
+                    ? "text-white"
+                    : "text-gray-400 group-hover:text-primary-500"
+                  }
                       `}
                     />
 

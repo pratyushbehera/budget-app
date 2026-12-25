@@ -1,0 +1,62 @@
+name: FinPal checks
+on:
+  pull_request:
+  push:
+    branches: [main, 'feature/**']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      HUSKY: '0'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: |
+            frontend/package-lock.json
+            server/package-lock.json
+      - name: Install locked dependencies
+        run: |
+          npm ci --prefix server
+          npm ci --prefix frontend
+      - name: Lint and test
+        run: |
+          npm run lint --prefix frontend
+          npm run lint --prefix server
+          npm test --prefix server
+          npm run test:imports --prefix frontend
+      - name: Build frontend for local testing
+        run: npm run build --prefix frontend
+        env:
+          VITE_BACKEND_URL: http://127.0.0.1:4173
+      - name: Install isolated browser and database tools
+        working-directory: ${{ runner.temp }}
+        run: |
+          npm install --no-save playwright@1.56.1
+          node_modules/.bin/playwright install --with-deps chromium
+          echo "NODE_PATH=$PWD/node_modules" >> "$GITHUB_ENV"
+          echo "CHROMIUM=$(node -p 'require("playwright").chromium.executablePath()')" >> "$GITHUB_ENV"
+          archive=mongodb-linux-x86_64-ubuntu2404-8.0.12.tgz
+          curl -fsSLO "https://fastdl.mongodb.org/linux/$archive"
+          curl -fsSL "https://fastdl.mongodb.org/linux/$archive.sha256" | sha256sum --check
+          tar -xzf "$archive" --strip-components=2 "${archive%.tgz}/bin/mongod"
+          echo "MONGOD=$PWD/mongod" >> "$GITHUB_ENV"
+      - name: Verify real API, financial flows, responsive layouts and offline mode
+        run: bash audit/browser-checks.sh
+      - name: Build a same-origin release candidate
+        run: npm run build --prefix frontend
+        env:
+          VITE_BACKEND_URL: ''
+      - uses: actions/upload-artifact@v4
+        with:
+          name: finpal-web-same-origin
+          path: frontend/dist/
+          retention-days: 7

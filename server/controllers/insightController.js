@@ -1,4 +1,5 @@
-const { GoogleGenerativeAI } = require("@google/generative-ai");
+const reportError = require('../utils/reportError');
+const { GoogleGenerativeAI } = require('@google/generative-ai');
 
 const buildWeeklyPrompt = (weeklyData) => `
 You are a financial data summarizer.
@@ -46,7 +47,7 @@ const computeWeeklyDiff = (current, previous) => {
 
 const aggregateByCategory = (transactions) => {
   return transactions.reduce((acc, tx) => {
-    const category = tx.category || "Other";
+    const category = tx.category || 'Other';
     acc[category] = (acc[category] || 0) + tx.amount;
     return acc;
   }, {});
@@ -58,7 +59,7 @@ exports.generateWeeklyInsights = async (req, res) => {
 
     if (!currentWeekTransactions || !previousWeekTransactions) {
       return res.status(400).json({
-        message: "Weekly transaction data required",
+        message: 'Weekly transaction data required',
       });
     }
 
@@ -72,34 +73,34 @@ exports.generateWeeklyInsights = async (req, res) => {
     // Guardrail: not enough data
     if (weeklyComparison.length < 2) {
       return res.json({
-        source: "insufficient-data",
+        source: 'insufficient-data',
         content: [],
       });
     }
 
     // 3️⃣ AI explanation
     const genAI = new GoogleGenerativeAI(process.env.GOOGLE_API_KEY);
-    const model = genAI.getGenerativeModel({ model: "gemini-2.5-flash" });
+    const model = genAI.getGenerativeModel({ model: 'gemini-2.5-flash' });
 
     const prompt = buildWeeklyPrompt(weeklyComparison);
     const response = await model.generateContent(prompt);
 
     const cleaned = response.response
       .text()
-      .replace(/```json/g, "")
-      .replace(/```/g, "")
+      .replace(/```json/g, '')
+      .replace(/```/g, '')
       .trim();
 
     const insights = JSON.parse(cleaned);
 
     return res.json({
-      source: "fresh",
+      source: 'fresh',
       content: insights,
     });
   } catch (err) {
-    console.error("Weekly Insight Error:", err);
+    reportError('Weekly Insight Error:', err);
     return res.status(500).json({
-      message: "Weekly insight generation failed",
+      message: 'Weekly insight generation failed',
     });
   }
 };

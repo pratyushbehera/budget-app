@@ -1,7 +1,9 @@
+const reportError = require('../utils/reportError');
+const { validDate } = require('../utils/entryValidation');
 const { baseBudget, monthReport } = require('../utils/monthReport');
 const { personalTransactions } = require('../utils/personalTransactions');
 const { Plan } = require('../models/Budget');
-const Category = require("../models/Category");
+const Category = require('../models/Category');
 
 // Accumulate currency at paise precision, including mixed personal and shared rows.
 function addMoney(total, amount) {
@@ -16,10 +18,14 @@ exports.getDashboard = async (req, res) => {
     let startDate, endDate;
 
     if (qStartDate && qEndDate) {
+      if (!validDate(qStartDate) || !validDate(qEndDate) || qEndDate < qStartDate)
+        return res.status(400).json({ message:'Invalid date range' });
       startDate = new Date(qStartDate);
       endDate = new Date(qEndDate);
+      endDate.setUTCDate(endDate.getUTCDate() + 1);
       // For rolling trend, we still might want to use the end of the range as the reference
     } else if (month) {
+      if (typeof month !== 'string' || !validDate(`${month  }-01`)) return res.status(400).json({ message:'Invalid month' });
       startDate = new Date(`${month}-01`);
       endDate = new Date(startDate);
       endDate.setUTCMonth(endDate.getUTCMonth() + 1);
@@ -30,17 +36,15 @@ exports.getDashboard = async (req, res) => {
       endDate = new Date(now.getFullYear(), now.getMonth() + 1, 1);
     }
 
-    const startDateISO = startDate.toISOString().split("T")[0];
-    const endDateISO = endDate.toISOString().split("T")[0];
+    const startDateISO = startDate.toISOString().split('T')[0];
+    const endDateISO = endDate.toISOString().split('T')[0];
 
-    const currentYear = startDate.getFullYear().toString();
-    const currentMonthIndex = startDate.getMonth(); // 0-based (0 = Jan)
 
     // Fetch transactions, categories, and plan in parallel
     const [transactions, categories, plan] = await Promise.all([
       personalTransactions(userId, {
-          $gte: startDateISO,
-          $lt: endDateISO,
+        $gte: startDateISO,
+        $lt: endDateISO,
       }),
       Category.find({ userId }),
       Plan.findOne({ userId }),
@@ -54,7 +58,7 @@ exports.getDashboard = async (req, res) => {
           name: cat.name,
           group: cat.group,
           type: cat.type,
-        })
+        }),
     );
 
     // Split into income and expense
@@ -62,7 +66,7 @@ exports.getDashboard = async (req, res) => {
       let categoryId = t.categoryId;
       if (!categoryId && !t.groupId)
         categoryId = categories.find((c) => c.name === t.category)?._id;
-      return catMap[categoryId]?.type === "Income";
+      return catMap[categoryId]?.type === 'Income';
     });
 
     const expenseTxns = transactions.filter((t) => {
@@ -80,13 +84,13 @@ exports.getDashboard = async (req, res) => {
     const categorySpend = Object.create(null);
     expenseTxns.forEach((t) => {
       const catName =
-        catMap[t.categoryId]?.name || t.category || "Uncategorized";
+        catMap[t.categoryId]?.name || t.category || 'Uncategorized';
       categorySpend[catName] = addMoney(categorySpend[catName] || 0, t.amount);
     });
 
     const topCategory = Object.entries(categorySpend).sort(
-      (a, b) => b[1] - a[1]
-    )[0] || ["None", 0];
+      (a, b) => b[1] - a[1],
+    )[0] || ['None', 0];
 
     // Category plan usage
     const categoryPlanUsage = Object.create(null);
@@ -94,7 +98,7 @@ exports.getDashboard = async (req, res) => {
       const monthPlan = plan.data;
 
       Object.entries(monthPlan).forEach(([catName, plannedAmount]) => {
-        if (catName === "Salary" || catName === "Other Income") return;
+        if (catName === 'Salary' || catName === 'Other Income') return;
         const spent = categorySpend[catName] || 0;
         const percentUsed =
           plannedAmount > 0 ? ((spent / plannedAmount) * 100).toFixed(1) : 0;
@@ -123,8 +127,8 @@ exports.getDashboard = async (req, res) => {
     startRolling.setUTCMonth(startRolling.getUTCMonth() - 12); // go back 12 months from end of selection
 
     const rollingTxns = await personalTransactions(userId, {
-        $gte: startRolling.toISOString().split("T")[0],
-        $lt: endRef.toISOString().split("T")[0],
+      $gte: startRolling.toISOString().split('T')[0],
+      $lt: endRef.toISOString().split('T')[0],
     });
 
     const previous = Object.create(null);
@@ -145,21 +149,21 @@ exports.getDashboard = async (req, res) => {
         categoryId = categories.find((c) => c.name === t.category)?._id;
       }
 
-      const type = t.groupId ? "Expense" : catMap[categoryId]?.type;
+      const type = t.groupId ? 'Expense' : catMap[categoryId]?.type;
       const txnDate = new Date(t.date);
       const idx = getMonthIndex(txnDate);
 
       if (idx < 0 || idx > 11) return; // safety guard
 
-      if (type === "Expense") {
+      if (type === 'Expense') {
         if (idx === 10) {
-          const name = catMap[categoryId]?.name || t.category || "Uncategorized";
+          const name = catMap[categoryId]?.name || t.category || 'Uncategorized';
           previous[name] = addMoney(previous[name] || 0, t.amount);
         }
         monthlySpend[idx] = addMoney(monthlySpend[idx], t.amount);
       }
 
-      if (type === "Income") {
+      if (type === 'Income') {
         monthlyIncome[idx] = addMoney(monthlyIncome[idx], t.amount);
       }
     });
@@ -170,7 +174,7 @@ exports.getDashboard = async (req, res) => {
       const d = new Date(startRolling);
       d.setUTCMonth(d.getUTCMonth() + i);
       monthLabels.push(
-        d.toLocaleString("en-US", { month: "short", year: "2-digit", timeZone: "UTC" })
+        d.toLocaleString('en-US', { month: 'short', year: '2-digit', timeZone: 'UTC' }),
       );
     }
 
@@ -185,8 +189,8 @@ exports.getDashboard = async (req, res) => {
     prevYearEnd.setUTCMonth(prevYearEnd.getUTCMonth() + 1);
 
     const prevYearTxns = await personalTransactions(userId, {
-        $gte: prevYearStart.toISOString().split("T")[0],
-        $lt: prevYearEnd.toISOString().split("T")[0],
+      $gte: prevYearStart.toISOString().split('T')[0],
+      $lt: prevYearEnd.toISOString().split('T')[0],
     });
 
     let prevYearSpend = 0;
@@ -215,17 +219,17 @@ exports.getDashboard = async (req, res) => {
 
     const spendTrend =
       avg(monthlySpend.slice(9, 12)) > avg(monthlySpend.slice(6, 9))
-        ? "up"
+        ? 'up'
         : avg(monthlySpend.slice(9, 12)) < avg(monthlySpend.slice(6, 9))
-        ? "down"
-        : "flat";
+          ? 'down'
+          : 'flat';
 
     const incomeTrend =
       avg(monthlyIncome.slice(9, 12)) > avg(monthlyIncome.slice(6, 9))
-        ? "up"
+        ? 'up'
         : avg(monthlyIncome.slice(9, 12)) < avg(monthlyIncome.slice(6, 9))
-        ? "down"
-        : "flat";
+          ? 'down'
+          : 'flat';
 
     // Final response
     res.json({
@@ -255,9 +259,9 @@ exports.getDashboard = async (req, res) => {
       },
     });
   } catch (err) {
-    console.error(err);
+    reportError('dashboardController', err);
     res.status(500).json({
-      message: "Error generating dashboard",
+      message: 'Error generating dashboard',
       error: err.message,
     });
   }

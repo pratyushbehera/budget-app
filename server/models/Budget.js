@@ -1,4 +1,4 @@
-const mongoose = require("mongoose");
+const mongoose = require('mongoose');
 
 // Private cash movement, separate from participants' spending shares.
 const PostingSchema = new mongoose.Schema({
@@ -10,10 +10,10 @@ const PostingSchema = new mongoose.Schema({
 
 const TransactionSchema = new mongoose.Schema({
   id: { type: String, required: true, unique: true },
-  userId: { type: mongoose.Schema.Types.ObjectId, ref: "User", required: true }, // Added userId
+  userId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true }, // Added userId
   paidBy: {
     type: mongoose.Schema.Types.ObjectId,
-    ref: "User",
+    ref: 'User',
     required: false,
   },
   date: { type: String, required: true },
@@ -21,21 +21,21 @@ const TransactionSchema = new mongoose.Schema({
   kind: { type: String, enum: ['expense', 'settlement'] },
   categoryId: {
     type: mongoose.Schema.Types.ObjectId,
-    ref: "Category",
+    ref: 'Category',
     required() { return !this.groupId; },
   },
   amount: { type: Number, required: true },
   notes: { type: String },
   groupId: {
     type: mongoose.Schema.Types.ObjectId,
-    ref: "Group",
+    ref: 'Group',
     default: null,
   },
   splitDetails: [
     {
       userId: {
         type: mongoose.Schema.Types.ObjectId,
-        ref: "User",
+        ref: 'User',
         default: null,
       },
       email: { type: String }, // if invited but not registered yet
@@ -46,7 +46,7 @@ const TransactionSchema = new mongoose.Schema({
   isRecurring: { type: Boolean, default: false },
   recurringInstanceId: {
     type: mongoose.Schema.Types.ObjectId,
-    ref: "RecurringInstance",
+    ref: 'RecurringInstance',
     default: null,
   },
 });
@@ -56,13 +56,13 @@ TransactionSchema.index({ 'posting.userId': 1, 'posting.accountId': 1 }, { spars
 
 const PlanSchema = new mongoose.Schema({
   rolloverBases: { type: Map, of: Number, default: undefined },
-  userId: { type: mongoose.Schema.Types.ObjectId, ref: "User", required: true }, // Added userId
+  userId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true }, // Added userId
   // To store plans as year -> month -> category -> amount
   // Example: { '2024': { '01': { 'Salary': 50000, 'Rent': 15000 } } }
   data: { type: mongoose.Schema.Types.Mixed, default: {} },
 });
 
-const Transaction = mongoose.model("Transaction", TransactionSchema);
-const Plan = mongoose.model("Plan", PlanSchema);
+const Transaction = mongoose.model('Transaction', TransactionSchema);
+const Plan = mongoose.model('Plan', PlanSchema);
 
 module.exports = { Transaction, Plan };

@@ -1,4 +1,3 @@
-import { useSelector } from "react-redux";
 import { useRemoveMember, useLeaveGroup } from "../../../services/groupApi";
 import { useToast } from "../../../contexts/ToastContext";
 import MemberRow from "./MemberRow";

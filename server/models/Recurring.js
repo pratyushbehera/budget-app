@@ -1,16 +1,16 @@
-const mongoose = require("mongoose");
+const mongoose = require('mongoose');
 
 const RecurringRuleSchema = new mongoose.Schema(
   {
     userId: {
       type: mongoose.Schema.Types.ObjectId,
-      ref: "User",
+      ref: 'User',
       required: true,
     },
 
     type: {
       type: String,
-      enum: ["income", "expense"],
+      enum: ['income', 'expense'],
       required: true,
     },
 
@@ -21,12 +21,12 @@ const RecurringRuleSchema = new mongoose.Schema(
     category: { type: String },
     categoryId: {
       type: mongoose.Schema.Types.ObjectId,
-      ref: "Category",
+      ref: 'Category',
     },
 
     frequency: {
       type: String,
-      enum: ["monthly", "weekly"],
+      enum: ['monthly', 'weekly'],
       required: true,
     },
 
@@ -41,7 +41,7 @@ const RecurringRuleSchema = new mongoose.Schema(
     groupId: { type: mongoose.Schema.Types.ObjectId, ref: 'Group' },
     paidBy: {
       type: mongoose.Schema.Types.ObjectId,
-      ref: "User",
+      ref: 'User',
       default: null,
     },
 
@@ -49,27 +49,27 @@ const RecurringRuleSchema = new mongoose.Schema(
       {
         userId: {
           type: mongoose.Schema.Types.ObjectId,
-          ref: "User",
+          ref: 'User',
         },
         email: String,
         shareAmount: Number,
       },
     ],
   },
-  { timestamps: true }
+  { timestamps: true },
 );
 
 const RecurringInstanceSchema = new mongoose.Schema(
   {
     recurringRuleId: {
       type: mongoose.Schema.Types.ObjectId,
-      ref: "RecurringRule",
+      ref: 'RecurringRule',
       required: true,
     },
 
     userId: {
       type: mongoose.Schema.Types.ObjectId,
-      ref: "User",
+      ref: 'User',
       required: true,
     },
 
@@ -79,29 +79,29 @@ const RecurringInstanceSchema = new mongoose.Schema(
 
     status: {
       type: String,
-      enum: ["pending", "approved", "skipped"],
-      default: "pending",
+      enum: ['pending', 'approved', 'skipped'],
+      default: 'pending',
     },
 
     transactionId: {
       type: mongoose.Schema.Types.ObjectId,
-      ref: "Transaction",
+      ref: 'Transaction',
       default: null,
     },
   },
-  { timestamps: true }
+  { timestamps: true },
 );
 
 // Prevent duplicate generation
 RecurringInstanceSchema.index(
   { recurringRuleId: 1, dueDate: 1 },
-  { unique: true }
+  { unique: true },
 );
 
 module.exports = {
-  RecurringRule: mongoose.model("RecurringRule", RecurringRuleSchema),
+  RecurringRule: mongoose.model('RecurringRule', RecurringRuleSchema),
   RecurringInstance: mongoose.model(
-    "RecurringInstance",
-    RecurringInstanceSchema
+    'RecurringInstance',
+    RecurringInstanceSchema,
   ),
 };

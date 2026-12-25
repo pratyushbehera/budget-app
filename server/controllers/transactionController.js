@@ -1,9 +1,11 @@
+const reportError = require('../utils/reportError');
+const { validDate, validEntry, ownCategory } = require('../utils/entryValidation');
 const { postingFor } = require('../utils/accountLedger');
 const { personalTransactions } = require('../utils/personalTransactions');
 const { active, splitError, isSettlement } = require('../utils/groupLedger');
-const { Transaction } = require("../models/Budget");
-const Group = require("../models/Group");
-const GroupActivity = require("../models/GroupActivity");
+const { Transaction } = require('../models/Budget');
+const Group = require('../models/Group');
+const GroupActivity = require('../models/GroupActivity');
 
 exports.getTransactions = async (req, res) => {
   try {
@@ -12,18 +14,21 @@ exports.getTransactions = async (req, res) => {
 
     const filter = {};
     if (startDate && endDate) {
+      if (!validDate(startDate) || !validDate(endDate) || endDate < startDate)
+        return res.status(400).json({ message: 'Invalid date range' });
       filter.date = {
         $gte: startDate,
         $lte: endDate,
       };
     } else if (month) {
+      if (typeof month !== 'string' || !validDate(`${month}-01`)) return res.status(400).json({ message:'Invalid month' });
       const start = new Date(`${month}-01`);
       const end = new Date(start);
-      end.setMonth(end.getMonth() + 1);
+      end.setUTCMonth(end.getUTCMonth() + 1);
 
       filter.date = {
-        $gte: start.toISOString().split("T")[0],
-        $lt: end.toISOString().split("T")[0],
+        $gte: start.toISOString().split('T')[0],
+        $lt: end.toISOString().split('T')[0],
       };
     }
 
@@ -39,7 +44,6 @@ exports.addTransaction = async (req, res) => {
     const {
       id,
       date,
-      category,
       categoryId,
       amount,
       notes,
@@ -53,7 +57,7 @@ exports.addTransaction = async (req, res) => {
       const group = await Group.findById(groupId);
 
       if (!group) {
-        return res.status(400).json({ message: "Invalid groupId" });
+        return res.status(400).json({ message: 'Invalid groupId' });
       }
 
       if (!active(group, req.user.id)) return res.status(403).json({ message: 'Not an active member' });
@@ -61,13 +65,17 @@ exports.addTransaction = async (req, res) => {
       if (message) return res.status(400).json({ message });
     }
 
+    if (!validEntry(amount, date) || typeof id !== 'string' || !id.trim() || /^(import|recurring)-/.test(id))
+      return res.status(400).json({ message:'Invalid date, amount or entry ID' });
+    const personal = groupId ? null : await ownCategory(req.user.id, categoryId);
+    if (!groupId && !personal) return res.status(400).json({ message:'Choose a personal category' });
     const payer = groupId ? paidBy ?? req.user.id : req.user.id;
     const transaction = new Transaction({
       id,
       userId: req.user.id,
       paidBy: payer,
       date,
-      category: groupId ? 'Group expense' : category,
+      category: groupId ? 'Group expense' : personal.name,
       categoryId: groupId ? undefined : categoryId,
       kind: groupId ? 'expense' : undefined,
       amount,
@@ -82,7 +90,7 @@ exports.addTransaction = async (req, res) => {
     if (groupId) {
       await GroupActivity.create({
         groupId,
-        type: "transaction",
+        type: 'transaction',
         actorId: req.user.id,
         data: {
           amount,
@@ -96,7 +104,7 @@ exports.addTransaction = async (req, res) => {
     return res.status(201).json(saved);
   } catch (err) {
     if (err.status === 400) return res.status(400).json({ message: err.message });
-    console.error("Add transaction error:", err);
+    reportError('Add transaction error:', err);
     res.status(400).json({ message: err.message });
   }
 };
@@ -109,7 +117,7 @@ exports.deleteTransaction = async (req, res) => {
     const transaction = await Transaction.findOne({ id });
 
     if (!transaction) {
-      return res.status(404).json({ message: "Transaction not found" });
+      return res.status(404).json({ message: 'Transaction not found' });
     }
 
     if (isSettlement(transaction)) return res.status(400).json({ message: 'Settlement is not an expense' });
@@ -120,7 +128,7 @@ exports.deleteTransaction = async (req, res) => {
       (!transaction.paidBy && transaction.userId.toString() === req.user.id);
 
     if (!canDelete) {
-      return res.status(403).json({ message: "Not allowed to delete" });
+      return res.status(403).json({ message: 'Not allowed to delete' });
     }
 
     if (transaction.groupId) {
@@ -134,7 +142,7 @@ exports.deleteTransaction = async (req, res) => {
     if (transaction.groupId) {
       await GroupActivity.create({
         groupId: transaction.groupId,
-        type: "transaction_deleted",
+        type: 'transaction_deleted',
         actorId: req.user.id,
         data: {
           transactionId: transaction._id,
@@ -147,13 +155,13 @@ exports.deleteTransaction = async (req, res) => {
       try {
         const group = await Group.findById(transaction.groupId);
         if (group) {
-          const Notification = require("../models/Notification");
+          const Notification = require('../models/Notification');
           const notifications = group.members
             .filter((m) => m.userId?.toString() !== req.user.id)
             .map((m) => ({
               recipient: m.userId,
-              type: "Group",
-              title: "Transaction Deleted 🗑️",
+              type: 'Group',
+              title: 'Transaction Deleted 🗑️',
               message: `${req.user.firstName} deleted a transaction of ₹${transaction.amount}`,
               relatedId: transaction.groupId,
             }));
@@ -163,13 +171,13 @@ exports.deleteTransaction = async (req, res) => {
           }
         }
       } catch (notifyErr) {
-        console.error("Delete notification error:", notifyErr);
+        reportError('Delete notification error:', notifyErr);
       }
     }
 
-    res.json({ message: "Transaction deleted" });
+    res.json({ message: 'Transaction deleted' });
   } catch (err) {
-    console.error("Delete transaction error:", err);
+    reportError('Delete transaction error:', err);
     res.status(500).json({ message: err.message });
   }
 };
@@ -181,7 +189,7 @@ exports.editTransaction = async (req, res) => {
     const transaction = await Transaction.findOne({ id }, '+posting');
 
     if (!transaction) {
-      return res.status(404).json({ message: "Transaction not found" });
+      return res.status(404).json({ message: 'Transaction not found' });
     }
 
     if (isSettlement(transaction)) return res.status(400).json({ message: 'Settlement is not an expense' });
@@ -192,7 +200,7 @@ exports.editTransaction = async (req, res) => {
       (!transaction.paidBy && transaction.userId.toString() === req.user.id);
 
     if (!canEdit) {
-      return res.status(403).json({ message: "Not allowed to edit" });
+      return res.status(403).json({ message: 'Not allowed to edit' });
     }
 
     const {
@@ -206,13 +214,15 @@ exports.editTransaction = async (req, res) => {
       splitDetails,
     } = req.body;
 
+    if (!validEntry(amount === undefined ? transaction.amount : amount, date === undefined ? transaction.date : date))
+      return res.status(400).json({ message:'Invalid amount or date' });
     const oldGroupId = transaction.groupId?.toString();
     const newGroupId = groupId !== undefined ? groupId : oldGroupId;
 
     // ---------- GROUP VALIDATION ----------
     if (newGroupId) {
       const group = await Group.findById(newGroupId);
-      if (!group) return res.status(400).json({ message: "Invalid groupId" });
+      if (!group) return res.status(400).json({ message: 'Invalid groupId' });
 
       if (!active(group, req.user.id)) return res.status(403).json({ message: 'Not an active member' });
       const message = splitError(group,
@@ -236,7 +246,7 @@ exports.editTransaction = async (req, res) => {
     if (paidBy !== undefined && paidBy !== transaction.paidBy?.toString())
       changes.paidBy = { from: transaction.paidBy, to: paidBy };
 
-    if (splitDetails !== undefined) changes.splitDetails = "updated";
+    if (splitDetails !== undefined) changes.splitDetails = 'updated';
 
     if (groupId !== undefined && groupId !== oldGroupId)
       changes.groupChange = { from: oldGroupId, to: groupId };
@@ -256,6 +266,11 @@ exports.editTransaction = async (req, res) => {
       transaction.category = 'Group expense';
       transaction.categoryId = undefined;
     } else {
+      if (categoryId !== undefined || category !== undefined) {
+        const personal = await ownCategory(req.user.id, categoryId === undefined ? transaction.categoryId : categoryId);
+        if (!personal) return res.status(400).json({ message:'Choose a personal category' });
+        transaction.category = personal.name;
+      }
       transaction.paidBy = req.user.id;
       transaction.splitDetails = [];
     }
@@ -268,7 +283,7 @@ exports.editTransaction = async (req, res) => {
     if (activityGroupId && Object.keys(changes).length > 0) {
       await GroupActivity.create({
         groupId: activityGroupId,
-        type: "transaction_edited",
+        type: 'transaction_edited',
         actorId: req.user.id,
         data: {
           transactionId: updated._id,
@@ -290,13 +305,13 @@ exports.editTransaction = async (req, res) => {
         }
 
         if (membersToNotify.length > 0) {
-          const Notification = require("../models/Notification");
+          const Notification = require('../models/Notification');
           const notifications = membersToNotify
             .filter((m) => m.userId?.toString() !== req.user.id)
             .map((m) => ({
               recipient: m.userId,
-              type: "Group",
-              title: "Transaction Updated ✏️",
+              type: 'Group',
+              title: 'Transaction Updated ✏️',
               message: `${req.user.firstName} updated a transaction in the group.`,
               relatedId: activityGroupId,
             }));
@@ -306,7 +321,7 @@ exports.editTransaction = async (req, res) => {
           }
         }
       } catch (notifyErr) {
-        console.error("Edit notification error:", notifyErr);
+        reportError('Edit notification error:', notifyErr);
       }
     }
 
@@ -314,7 +329,7 @@ exports.editTransaction = async (req, res) => {
   } catch (err) {
     if (err.status === 400) return res.status(400).json({ message: err.message });
     if (err.name === 'VersionError') return res.status(409).json({ message: 'Transaction changed. Refresh before editing.' });
-    console.error("Edit transaction error:", err);
+    reportError('Edit transaction error:', err);
     res.status(500).json({ message: err.message });
   }
 };

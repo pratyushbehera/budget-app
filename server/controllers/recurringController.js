@@ -1,8 +1,10 @@
+const reportError = require('../utils/reportError');
+const { validEntry, ownCategory } = require('../utils/entryValidation');
 const { postingFor } = require('../utils/accountLedger');
 const { active, splitError } = require('../utils/groupLedger');
-const { RecurringInstance, RecurringRule } = require("../models/Recurring");
-const { Transaction } = require("../models/Budget");
-const Group = require("../models/Group");
+const { RecurringInstance, RecurringRule } = require('../models/Recurring');
+const { Transaction } = require('../models/Budget');
+const Group = require('../models/Group');
 
 exports.getRecurringInstances = async (req, res) => {
   try {
@@ -16,7 +18,7 @@ exports.getRecurringInstances = async (req, res) => {
     }
 
     const instances = await RecurringInstance.find(filter)
-      .populate("recurringRuleId")
+      .populate('recurringRuleId')
       .sort({ dueDate: 1 })
       .lean();
 
@@ -34,7 +36,7 @@ exports.getRecurringInstances = async (req, res) => {
 
     res.json(result);
   } catch (err) {
-    console.error("Get recurring instances error:", err);
+    reportError('Get recurring instances error:', err);
     res.status(500).json({ message: err.message });
   }
 };
@@ -45,19 +47,34 @@ exports.approveRecurringInstance = async (req, res) => {
     const { amount, date } = req.body;
 
     const instance = await RecurringInstance.findById(id);
-    if (!instance || instance.status !== "pending") {
-      return res.status(400).json({ message: "Invalid instance" });
+    if (!instance || instance.status !== 'pending') {
+      return res.status(400).json({ message: 'Invalid instance' });
     }
 
     if (instance.userId.toString() !== req.user.id) {
-      return res.status(403).json({ message: "Unauthorized" });
+      return res.status(403).json({ message: 'Unauthorized' });
+    }
+
+    // A prior attempt may have committed the payment before the instance update failed.
+    const recorded = await Transaction.findOne({
+      id: `recurring-${instance.id}`, userId:req.user.id, recurringInstanceId:instance._id,
+    });
+    if (recorded) {
+      instance.status = 'approved';
+      instance.transactionId = recorded._id;
+      await instance.save();
+      return res.json({ transaction:recorded, recovered:true });
     }
 
     const rule = await RecurringRule.findById(instance.recurringRuleId);
     if (!rule || String(rule.userId) !== String(req.user.id)) {
-      return res.status(400).json({ message: "Rule not found" });
+      return res.status(400).json({ message: 'Rule not found' });
     }
 
+    if (!validEntry(amount ?? instance.amount, date ?? instance.dueDate))
+      return res.status(400).json({ message:'Invalid amount or date' });
+    const personal = rule.groupId ? null : await ownCategory(req.user.id, rule.categoryId);
+    if (!rule.groupId && !personal) return res.status(400).json({ message:'Review the recurring category' });
     if (rule.groupId) {
       const group = await Group.findById(rule.groupId);
       if (!group || !active(group, req.user.id)) return res.status(403).json({ message: 'Not an active member' });
@@ -72,7 +89,7 @@ exports.approveRecurringInstance = async (req, res) => {
       userId: req.user.id,
       paidBy: rule.groupId ? rule.paidBy : req.user.id,
       date: date || instance.dueDate,
-      category: rule.groupId ? 'Group expense' : rule.category,
+      category: rule.groupId ? 'Group expense' : personal.name,
       categoryId: rule.groupId ? undefined : rule.categoryId,
       kind: rule.groupId ? 'expense' : undefined,
       amount: amount ?? instance.amount,
@@ -87,7 +104,7 @@ exports.approveRecurringInstance = async (req, res) => {
 
     tx.posting = await postingFor(tx, req.user.id, req.body.accountId, true);
     await tx.save();
-    instance.status = "approved";
+    instance.status = 'approved';
     instance.transactionId = tx._id;
     await instance.save();
 
@@ -95,7 +112,7 @@ exports.approveRecurringInstance = async (req, res) => {
   } catch (err) {
     if (err.status === 400) return res.status(400).json({ message: err.message });
     if (err.code === 11000) return res.status(409).json({ message: 'Recurring payment already recorded' });
-    console.error("Approve recurring error:", err);
+    reportError('Approve recurring error:', err);
     res.status(500).json({ message: err.message });
   }
 };
@@ -105,27 +122,27 @@ exports.skipRecurringInstance = async (req, res) => {
     const { id } = req.params;
 
     const instance = await RecurringInstance.findById(id);
-    if (!instance || instance.status !== "pending") {
-      return res.status(400).json({ message: "Invalid instance" });
+    if (!instance || instance.status !== 'pending') {
+      return res.status(400).json({ message: 'Invalid instance' });
     }
 
     if (instance.userId.toString() !== req.user.id) {
-      return res.status(403).json({ message: "Unauthorized" });
+      return res.status(403).json({ message: 'Unauthorized' });
     }
 
-    instance.status = "skipped";
+    instance.status = 'skipped';
     await instance.save();
 
-    res.json({ message: "Recurring skipped" });
+    res.json({ message: 'Recurring skipped' });
   } catch (err) {
-    console.error("Skip recurring error:", err);
+    reportError('Skip recurring error:', err);
     res.status(500).json({ message: err.message });
   }
 };
 
 exports.getRecurringRules = async (req, res) => {
   try {
-    const { RecurringRule } = require("../models/Recurring");
+    const { RecurringRule } = require('../models/Recurring');
 
     const rules = await RecurringRule.find({
       userId: req.user.id,
@@ -135,7 +152,7 @@ exports.getRecurringRules = async (req, res) => {
 
     res.json(rules);
   } catch (err) {
-    console.error("Get recurring rules error:", err);
+    reportError('Get recurring rules error:', err);
     res.status(500).json({ message: err.message });
   }
 };
@@ -144,9 +161,7 @@ exports.createRecurringRule = async (req, res) => {
   try {
     const {
       title,
-      type,
       amount,
-      category,
       categoryId,
       frequency,
       startDate,
@@ -156,14 +171,14 @@ exports.createRecurringRule = async (req, res) => {
     } = req.body;
 
     if (!title || !amount || (!groupId && !categoryId) || !frequency || !startDate) {
-      return res.status(400).json({ message: "Missing required fields" });
+      return res.status(400).json({ message: 'Missing required fields' });
     }
 
     if (groupId) {
       const group = await Group.findById(groupId);
 
       if (!group) {
-        return res.status(400).json({ message: "Invalid groupId" });
+        return res.status(400).json({ message: 'Invalid groupId' });
       }
 
       if (!active(group, req.user.id)) return res.status(403).json({ message: 'Not an active member' });
@@ -171,12 +186,15 @@ exports.createRecurringRule = async (req, res) => {
       if (message) return res.status(400).json({ message });
     }
 
+    if (!validEntry(amount, startDate)) return res.status(400).json({ message:'Invalid amount or date' });
+    const personal = groupId ? null : await ownCategory(req.user.id, categoryId);
+    if (!groupId && !personal) return res.status(400).json({ message:'Choose a personal category' });
     const rule = await RecurringRule.create({
       userId: req.user.id,
       title,
-      type: groupId ? 'expense' : type,
+      type: groupId ? 'expense' : personal.type.toLowerCase(),
       amount,
-      category: groupId ? 'Group expense' : category,
+      category: groupId ? 'Group expense' : personal.name,
       categoryId: groupId ? undefined : categoryId,
       frequency,
       interval: 1,
@@ -194,12 +212,12 @@ exports.createRecurringRule = async (req, res) => {
       userId: req.user.id,
       dueDate: startDate,
       amount,
-      status: "pending",
+      status: 'pending',
     });
 
     res.status(201).json(rule);
   } catch (err) {
-    console.error("Create recurring rule error:", err);
+    reportError('Create recurring rule error:', err);
     res.status(500).json({ message: err.message });
   }
 };
@@ -215,7 +233,7 @@ exports.stopRecurringRule = async (req, res) => {
     });
 
     if (!rule) {
-      return res.status(404).json({ message: "Recurring rule not found" });
+      return res.status(404).json({ message: 'Recurring rule not found' });
     }
 
     // ⏸ Stop rule
@@ -226,14 +244,14 @@ exports.stopRecurringRule = async (req, res) => {
     await RecurringInstance.updateMany(
       {
         recurringRuleId: rule._id,
-        status: "pending",
+        status: 'pending',
       },
-      { status: "skipped" }
+      { status: 'skipped' },
     );
 
-    res.json({ message: "Recurring stopped successfully" });
+    res.json({ message: 'Recurring stopped successfully' });
   } catch (err) {
-    console.error("Stop recurring error:", err);
+    reportError('Stop recurring error:', err);
     res.status(500).json({ message: err.message });
   }
 };
@@ -246,22 +264,22 @@ exports.enableRecurringRule = async (req, res) => {
     const rule = await RecurringRule.findOne({ _id: id, userId });
 
     if (!rule) {
-      return res.status(404).json({ message: "Rule not found" });
+      return res.status(404).json({ message: 'Rule not found' });
     }
 
     if (rule.isActive) {
-      return res.status(400).json({ message: "Rule already active" });
+      return res.status(400).json({ message: 'Rule already active' });
     }
 
-    const today = new Date().toISOString().split("T")[0];
+    const today = new Date().toISOString().split('T')[0];
 
     rule.isActive = true;
     rule.nextRunAt = today; // 🔑 reset schedule
     await rule.save();
 
-    res.json({ message: "Recurring rule enabled" });
+    res.json({ message: 'Recurring rule enabled' });
   } catch (err) {
-    console.error("Enable recurring rule error:", err);
+    reportError('Enable recurring rule error:', err);
     res.status(500).json({ message: err.message });
   }
 };
@@ -274,24 +292,24 @@ exports.deleteRecurringRule = async (req, res) => {
     const rule = await RecurringRule.findOne({ _id: id, userId });
 
     if (!rule) {
-      return res.status(404).json({ message: "Rule not found" });
+      return res.status(404).json({ message: 'Rule not found' });
     }
 
     if (rule.isActive) {
       return res.status(400).json({
-        message: "Stop the recurring rule before deleting",
+        message: 'Stop the recurring rule before deleting',
       });
     }
 
     // Safety: ensure no approved instances exist
     const approvedCount = await RecurringInstance.countDocuments({
       recurringRuleId: rule._id,
-      status: "approved",
+      status: 'approved',
     });
 
     if (approvedCount > 0) {
       return res.status(400).json({
-        message: "Cannot delete rule with approved transactions",
+        message: 'Cannot delete rule with approved transactions',
       });
     }
 
@@ -303,9 +321,9 @@ exports.deleteRecurringRule = async (req, res) => {
     // Delete rule
     await rule.deleteOne();
 
-    res.json({ message: "Recurring rule removed" });
+    res.json({ message: 'Recurring rule removed' });
   } catch (err) {
-    console.error("Delete recurring rule error:", err);
+    reportError('Delete recurring rule error:', err);
     res.status(500).json({ message: err.message });
   }
 };

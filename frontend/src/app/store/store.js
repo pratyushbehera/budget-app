@@ -1,16 +1,18 @@
-import { configureStore } from "@reduxjs/toolkit";
+import { combineReducers, configureStore } from "@reduxjs/toolkit";
 import authReducer from "../../features/auth/authSlice";
 import appReducer from "./appSlice";
 import categoryReducer from "./categorySlice";
 import groupReducer from "./groupSlice";
 
+const reducers = combineReducers({
+  auth: authReducer,
+  app: appReducer,
+  category: categoryReducer,
+  group: groupReducer,
+});
+
 export const store = configureStore({
-  reducer: {
-    auth: authReducer,
-    app: appReducer,
-    category: categoryReducer,
-    group: groupReducer,
-  },
+  reducer: (state, action) => reducers(action.type === "auth/logout" ? undefined : state, action),
   middleware: (getDefaultMiddleware) =>
     getDefaultMiddleware({
       serializableCheck: {

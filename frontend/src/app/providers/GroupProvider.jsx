@@ -6,7 +6,7 @@ import { setGroup } from "../store/groupSlice";
 export function GroupProvider({ children }) {
   const dispatch = useDispatch();
   const { user } = useSelector((state) => state.auth);
-  const { data: groupList, error } = useGroups(user?._id);
+  const { data: groupList } = useGroups(user?._id);
 
   useEffect(() => {
     if (groupList) {
@@ -14,9 +14,6 @@ export function GroupProvider({ children }) {
     }
   }, [groupList, dispatch]);
 
-  if (error) {
-    console.error("Failed to fetch groups:", error.message);
-  }
 
   return <>{children}</>;
 }

@@ -1,4 +1,4 @@
-const rateLimit = require("express-rate-limit");
+const rateLimit = require('express-rate-limit');
 
 exports.createRateLimiter = ({ windowMs, max, message }) =>
   rateLimit({

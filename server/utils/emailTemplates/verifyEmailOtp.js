@@ -22,7 +22,7 @@ const verifyEmailOtp = ({ firstName, otp }) => `
             
             <h2 style="margin-top:0;color:#111827;">Verify your email</h2>
 
-            <p>Hi ${firstName || "there"},</p>
+            <p>Hi ${firstName || 'there'},</p>
 
             <p>
               Welcome to <strong>FinPal</strong> 👋  

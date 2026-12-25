@@ -16,7 +16,7 @@ function validRow(row) {
 function identity(user, account, row) {
   const key = row.reference.trim() ? ['ref', row.reference.trim()] :
     ['entry', row.date, row.units, row.notes.trim().toLowerCase().replace(/\s+/g, ' ')];
-  return 'import-' + createHash('sha256').update(JSON.stringify([user, account, ...key])).digest('hex');
+  return `import-${  createHash('sha256').update(JSON.stringify([user, account, ...key])).digest('hex')}`;
 }
 
 exports.processStatement = async (req, res) => {
@@ -24,27 +24,27 @@ exports.processStatement = async (req, res) => {
   const userId = req.user.id;
   if (!validId(accountId) || !Array.isArray(rows) || !rows.length || rows.length > 100 ||
       !rows.every(validRow) || typeof confirm !== 'boolean')
-    return res.status(400).json({message:'Check the account, dates and amounts. Import up to 100 rows.'});
-  const account = await Account.findOne({userId, _id:accountId});
-  if (!account) return res.status(404).json({message:'Account unavailable'});
-  const categories = await Category.find({userId}).lean();
+    return res.status(400).json({ message:'Check the account, dates and amounts. Import up to 100 rows.' });
+  const account = await Account.findOne({ userId, _id:accountId });
+  if (!account) return res.status(404).json({ message:'Account unavailable' });
+  const categories = await Category.find({ userId }).lean();
   const byId = new Map(categories.map(c => [String(c._id), c]));
   const ids = rows.map(row => identity(userId, account.id, row));
-  const existing = await Transaction.find({userId, $or:[
-    {id:{$in:ids}}, {date:{$in:rows.map(row=>row.date)},groupId:null},
-  ]}).select('id date categoryId amount +posting').lean();
+  const existing = await Transaction.find({ userId, $or:[
+    { id:{ $in:ids } }, { date:{ $in:rows.map(row=>row.date) },groupId:null },
+  ] }).select('id date categoryId amount +posting').lean();
   const seen = new Set(existing.map(t=>t.id));
   const matches = new Set();
   for (const tx of existing) {
     if (tx.posting && String(tx.posting.accountId) !== account.id) continue;
     const sign = byId.get(String(tx.categoryId))?.type === 'Income' ? 1 : -1;
-    matches.add(tx.date + ':' + (tx.posting?.deltaPaise ?? sign * Math.round(tx.amount*100)));
+    matches.add(`${tx.date  }:${  tx.posting?.deltaPaise ?? sign * Math.round(tx.amount*100)}`);
   }
   const documents = [];
   const statuses = [];
   for (const [index,row] of rows.entries()) {
     const id = ids[index];
-    const key = row.date + ':' + row.units;
+    const key = `${row.date  }:${  row.units}`;
     const status = seen.has(id) ? 'duplicate' : matches.has(key) ? 'possible' : 'new';
     seen.add(id);
     matches.add(key);
@@ -52,12 +52,12 @@ exports.processStatement = async (req, res) => {
     if (!confirm || status === 'duplicate' || (status === 'possible' && row.allowMatch !== true)) continue;
     const category = byId.get(row.categoryId);
     if (!category || category.type !== (row.units > 0 ? 'Income' : 'Expense'))
-      return res.status(400).json({message:'Select a matching personal category for every included row.'});
-    documents.push({id, userId, paidBy:userId, date:row.date, notes:row.notes.trim(),
+      return res.status(400).json({ message:'Select a matching personal category for every included row.' });
+    documents.push({ id, userId, paidBy:userId, date:row.date, notes:row.notes.trim(),
       amount:Math.abs(row.units)/100, categoryId:category._id, category:category.name,
-      posting:{userId, accountId:account._id, categoryId:category._id, deltaPaise:row.units}});
+      posting:{ userId, accountId:account._id, categoryId:category._id, deltaPaise:row.units } });
   }
-  if (!confirm) return res.json({statuses});
+  if (!confirm) return res.json({ statuses });
   let added = 0;
   if (documents.length) {
     // The unique transaction ID also guards simultaneous retries. Never mutate an existing entry.
@@ -65,10 +65,10 @@ exports.processStatement = async (req, res) => {
       const transaction = new Transaction(document);
       const error = transaction.validateSync();
       if (error) throw error;
-      return {updateOne:{filter:{id:document.id},update:{$setOnInsert:transaction.toObject()},upsert:true}};
+      return { updateOne:{ filter:{ id:document.id },update:{ $setOnInsert:transaction.toObject() },upsert:true } };
     });
-    const result = await Transaction.bulkWrite(operations, {ordered:false});
+    const result = await Transaction.bulkWrite(operations, { ordered:false });
     added = result.upsertedCount;
   }
-  res.json({added, skipped:rows.length-added});
+  res.json({ added, skipped:rows.length-added });
 };

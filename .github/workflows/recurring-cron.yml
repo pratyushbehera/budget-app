@@ -2,7 +2,7 @@ name: Recurring Cron
 
 on:
   schedule:
-    - cron: "30 21 * * *" # Daily at 21:30 UTC (3:00 AM IST) - Refreshed
+    - cron: "30 21 * * *" # 03:00 in India
   workflow_dispatch: # manual trigger (VERY useful)
 
 jobs:
@@ -12,6 +12,6 @@ jobs:
     steps:
       - name: Trigger recurring cron
         run: |
-          curl -X POST "${{ secrets.BACKEND_URL }}/api/recurring-cron-run" \
+          curl --fail-with-body -X POST "${{ secrets.BACKEND_URL }}/api/recurring-cron-run" \
             -H "x-cron-secret: ${{ secrets.CRON_SECRET }}" \
             -H "Content-Type: application/json"

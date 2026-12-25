@@ -1,6 +1,6 @@
-const mongoose = require("mongoose");
-const bcrypt = require("bcryptjs");
-const crypto = require("crypto");
+const mongoose = require('mongoose');
+const bcrypt = require('bcryptjs');
+const crypto = require('crypto');
 
 const UserSchema = new mongoose.Schema(
   {
@@ -24,12 +24,12 @@ const UserSchema = new mongoose.Schema(
   },
   {
     timestamps: true,
-  }
+  },
 );
 
 // Hash the password before saving the user model
-UserSchema.pre("save", async function (next) {
-  if (!this.isModified("password")) {
+UserSchema.pre('save', async function (next) {
+  if (!this.isModified('password')) {
     return next();
   }
   const salt = await bcrypt.genSalt(10);
@@ -45,13 +45,13 @@ UserSchema.methods.matchPassword = async function (enteredPassword) {
 // Generate password reset token
 UserSchema.methods.getResetPasswordToken = function () {
   // Generate token
-  const resetToken = crypto.randomBytes(20).toString("hex");
+  const resetToken = crypto.randomBytes(20).toString('hex');
 
   // Hash token and set to resetPasswordToken field
   this.resetPasswordToken = crypto
-    .createHash("sha256")
+    .createHash('sha256')
     .update(resetToken)
-    .digest("hex");
+    .digest('hex');
 
   // Set expire time (10 minutes)
   this.resetPasswordExpire = Date.now() + 10 * 60 * 1000;
@@ -63,13 +63,13 @@ UserSchema.methods.getResetPasswordToken = function () {
 UserSchema.methods.generateEmailOtp = function () {
   const otp = Math.floor(100000 + Math.random() * 900000).toString();
 
-  this.emailOtp = crypto.createHash("sha256").update(otp).digest("hex");
+  this.emailOtp = crypto.createHash('sha256').update(otp).digest('hex');
 
   this.emailOtpExpire = Date.now() + 10 * 60 * 1000;
 
   return otp;
 };
 
-const User = mongoose.model("User", UserSchema);
+const User = mongoose.model('User', UserSchema);
 
 module.exports = User;

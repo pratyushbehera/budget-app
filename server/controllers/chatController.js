@@ -1,4 +1,5 @@
-const { GoogleGenerativeAI } = require("@google/generative-ai");
+const reportError = require('../utils/reportError');
+const { GoogleGenerativeAI } = require('@google/generative-ai');
 
 const buildChatPrompt = (query, categoryPlanUsage) => {
   return `
@@ -40,20 +41,20 @@ exports.chatStream = async (req, res) => {
   try {
     const { query, categoryPlanUsage } = req.body;
 
-    if (!query || typeof categoryPlanUsage !== "object") {
+    if (!query || typeof categoryPlanUsage !== 'object') {
       return res.status(400).json({
-        message: "query (string) and categoryPlanUsage (object) are required.",
+        message: 'query (string) and categoryPlanUsage (object) are required.',
       });
     }
 
     const prompt = buildChatPrompt(query, categoryPlanUsage);
 
     const genAI = new GoogleGenerativeAI(process.env.GOOGLE_API_KEY);
-    const model = genAI.getGenerativeModel({ model: "gemini-2.5-flash" });
+    const model = genAI.getGenerativeModel({ model: 'gemini-2.5-flash' });
 
-    res.setHeader("Content-Type", "text/plain; charset=utf-8");
-    res.setHeader("Cache-Control", "no-cache, no-transform");
-    res.setHeader("X-Accel-Buffering", "no");
+    res.setHeader('Content-Type', 'text/plain; charset=utf-8');
+    res.setHeader('Cache-Control', 'no-cache, no-transform');
+    res.setHeader('X-Accel-Buffering', 'no');
     res.status(200);
 
     const result = await model.generateContentStream(prompt);
@@ -65,14 +66,14 @@ exports.chatStream = async (req, res) => {
 
     res.end();
   } catch (err) {
-    console.error("chatStream error:", err);
+    reportError('chatStream error:', err);
     if (!res.headersSent) {
-      res.status(500).json({ message: "AI chat failed", error: err.message });
+      res.status(500).json({ message: 'AI chat failed', error: err.message });
     } else {
       try {
         res.end();
       } catch (e) {
-        console.error("Error ending response after failure", e);
+        reportError('Error ending response after failure', e);
       }
     }
   }

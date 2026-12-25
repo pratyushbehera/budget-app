@@ -1,9 +1,9 @@
-import { createContext, useContext, useEffect } from "react";
+import { useEffect } from "react";
 import { useCurrentUser, useLogout } from "../services/authApi";
 import { useDispatch, useSelector } from "react-redux";
 import { setUser, logout as logoutAction } from "../features/auth/authSlice";
 
-const AuthContext = createContext();
+import { AuthContext } from "./AuthContext";
 
 export function AuthProvider({ children }) {
   const dispatch = useDispatch();
@@ -22,11 +22,12 @@ export function AuthProvider({ children }) {
 
   // Handle authentication errors
   useEffect(() => {
-    if (error && isAuthenticated) {
+    if (error?.status === 401) {
       // Token might be expired, log user out
-      logout();
+      logoutMutation();
+      dispatch(logoutAction());
     }
-  }, [error, isAuthenticated]);
+  }, [error, logoutMutation, dispatch]);
 
   const login = async () => {
     // This will now be handled by the useLogin hook in components
@@ -54,11 +55,3 @@ export function AuthProvider({ children }) {
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
-
-export const useAuth = () => {
-  const context = useContext(AuthContext);
-  if (!context) {
-    throw new Error("useAuth must be used within an AuthProvider");
-  }
-  return context;
-};

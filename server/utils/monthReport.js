@@ -10,7 +10,7 @@ function monthReport(base, savedBase, previous, current) {
   const previousPaise = Object.values(previous).reduce((n, v) => n + amount(v), 0);
   const sourceBase = savedBase ?? base;
   const available = Math.max(0, sourceBase - previousPaise);
-  const enabled = savedBase != null;
+  const enabled = savedBase !== undefined && savedBase !== null;
   const categories = [...new Set([...Object.keys(previous), ...Object.keys(current)])]
     .map(name => ({
       name, current: amount(current[name]), previous: amount(previous[name]),

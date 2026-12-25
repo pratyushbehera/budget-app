@@ -23,3 +23,11 @@ test('Legacy preview never infers a bank account or changes input', () => {
   assert.deepEqual(inventory(records),{linked:1,unassigned:1,groupConfirmation:1,settlements:1,review:1});
   assert.deepEqual(records,copy);
 });
+
+test('Monthly payments clamp to February and return to the original day', () => {
+  const {addMonths,addWeeks} = require('../server/utils/recurringDate');
+  assert.equal(addMonths('2024-01-31'), '2024-02-29');
+  assert.equal(addMonths('2024-02-29',1,31), '2024-03-31');
+  assert.equal(addMonths('2025-01-31'), '2025-02-28');
+  assert.equal(addWeeks('2025-12-29'), '2026-01-05');
+});

@@ -1,6 +1,6 @@
 # Phase 2 • Account and transfer foundation
 
-The API tracks user-entered INR balances. It does not connect to a bank or initiate payments. Account screens are planned for Phase 5. Existing clients can continue without creating accounts.
+The API tracks user-entered INR balances. It does not connect to a bank or initiate payments. Account screens are available on Home. Existing clients can continue without creating accounts.
 
 ## API
 
@@ -35,11 +35,4 @@ A group bill of ₹1,500 split three ways still counts as ₹500 spending per pa
 
 ## Tests
 
-Install locked server dependencies, then run `npm test` from server. Run `MONGOD=/path/to/mongod npm run test:accounts` for MongoDB integration. The test launches a disposable local process and Express router with synthetic accounts. It never uses MONGODB_URI. MongoDB 8.0.12 and Node 24 were used for verification.
-
-## Later phases
-
-- Savings goals should allocate existing funds without duplicate spending. A contribution that moves money should link to one transfer.
-- Rollover should adjust the next period's budget allocation without creating cash movements.
-- Statement, CSV and SMS imports should stage proposed entries by owner and account, deduplicate before confirmation, then use the same transaction and transfer rules. Keep raw messages out of the ledger.
-- Before release, verify production indexes and performance, and add recovery for an interruption between recurring transaction creation and updating its approval status. The deterministic transaction ID prevents a second charge but cannot finish that status update by itself.
+Install locked server dependencies, then run `npm test` from server. Run `MONGOD=/path/to/mongod npm run test:accounts` for MongoDB integration. The test launches a disposable local process and Express router with synthetic accounts. It overrides MONGODB_URI with a disposable loopback connection. MongoDB 8.0.12 and Node 24 were used for verification.

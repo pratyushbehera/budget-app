@@ -1,8 +1,8 @@
-const express = require("express");
+const express = require('express');
 const router = express.Router();
-const protect = require("../middleware/authMiddleware");
-const { getDashboard } = require("../controllers/dashboardController");
+const protect = require('../middleware/authMiddleware');
+const { getDashboard } = require('../controllers/dashboardController');
 
-router.get("/", protect, getDashboard);
+router.get('/', protect, getDashboard);
 
 module.exports = router;

@@ -1,6 +1,7 @@
-const API_BASE_URL = import.meta.env.VITE_BACKEND_URL;
+const API_BASE_URL = import.meta.env.VITE_BACKEND_URL || "";
 
 async function apiClient(path, options = {}) {
+  if (!navigator.onLine && options.method !== "GET") throw new Error("Offline. Reconnect and try again.");
   const token = localStorage.getItem("auth-token");
 
   // Auto-attach token (if exists)
@@ -10,12 +11,13 @@ async function apiClient(path, options = {}) {
     ...options.headers,
   };
   const response = await fetch(`${API_BASE_URL}${path}`, {
+    cache: "no-store",
     ...options,
     headers,
   });
 
   // Handle unauthorized
-  if (response.status === 401) {
+  if (response.status === 401 && token && token === localStorage.getItem("auth-token")) {
     localStorage.removeItem("auth-token");
   }
 

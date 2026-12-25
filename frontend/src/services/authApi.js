@@ -1,3 +1,4 @@
+import { useCallback } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "./apiClient";
 
@@ -95,10 +96,10 @@ export const useForgotPassword = () => {
 export const useLogout = () => {
   const qc = useQueryClient();
 
-  return () => {
+  return useCallback(() => {
     localStorage.removeItem("auth-token");
-    qc.removeQueries(["currentUser"]);
-  };
+    qc.clear();
+  }, [qc]);
 };
 
 export const useResetPassword = () => {

@@ -19,11 +19,12 @@ const PREDEFINED_QUESTIONS = [
 export default function ChatPage() {
   const navigate = useNavigate();
   const selectedMonth = useSelector((state) => state.app.selectedMonth);
-  const { data: dashboardData } = useDashboard(selectedMonth);
+  const { data: dashboardData } = useDashboard({ month: selectedMonth });
   const { categoryPlanUsage } = dashboardData || {};
 
   const [messages, setMessages] = useState([
     {
+      id: "welcome",
       from: "ai",
       text: "Hello! I'm your FinPal AI assistant. How can I help you with your finances today?",
     },
@@ -42,13 +43,13 @@ export default function ChatPage() {
   const streamAIMessage = async (query) => {
     if (!query.trim()) return;
 
-    const userMsg = { from: "user", text: query };
+    const userMsg = { id: crypto.randomUUID(), from: "user", text: query };
     setMessages((prev) => [...prev, userMsg]);
     setInput("");
     setIsStreaming(true);
 
     let aiText = "";
-    const aiMsgSlot = { from: "ai", text: "" };
+    const aiMsgSlot = { id: crypto.randomUUID(), from: "ai", text: "" };
     setMessages((prev) => [...prev, aiMsgSlot]);
 
     try {
@@ -57,15 +58,15 @@ export default function ChatPage() {
         aiText += chunk;
         setMessages((prev) => {
           const updated = [...prev];
-          updated[updated.length - 1] = { from: "ai", text: aiText };
+          updated[updated.length - 1] = { ...aiMsgSlot, text: aiText };
           return updated;
         });
       }
-    } catch (err) {
-      console.error(err);
+    } catch {
       setMessages((prev) => {
         const updated = [...prev];
         updated[updated.length - 1] = {
+          ...aiMsgSlot,
           from: "ai",
           text: "I'm sorry, I encountered an error. Please try again.",
         };
@@ -107,7 +108,7 @@ export default function ChatPage() {
         <div className="max-w-3xl mx-auto space-y-8">
           {messages.map((msg, i) => (
             <div
-              key={i}
+              key={msg.id}
               className={`flex gap-4 sm:gap-6 animate-fade-in ${
                 msg.from === "user" ? "flex-row-reverse" : ""
               }`}
@@ -139,8 +140,8 @@ export default function ChatPage() {
                   {msg.from === "ai" &&
                     isStreaming &&
                     i === messages.length - 1 && (
-                      <span className="ml-1 inline-block w-1.5 h-5 bg-primary-500 animate-pulse align-middle" />
-                    )}
+                    <span className="ml-1 inline-block w-1.5 h-5 bg-primary-500 animate-pulse align-middle" />
+                  )}
                 </div>
               </div>
             </div>
@@ -148,9 +149,9 @@ export default function ChatPage() {
 
           {messages.length === 1 && (
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-4">
-              {PREDEFINED_QUESTIONS.map((q, i) => (
+              {PREDEFINED_QUESTIONS.map((q) => (
                 <Button
-                  key={i}
+                  key={q.text}
                   onClick={() => streamAIMessage(q.text)}
                   variant="ghost"
                   size="md"
