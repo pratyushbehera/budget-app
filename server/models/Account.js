@@ -7,6 +7,10 @@ const AccountSchema = new Schema({
   currency: { type: String, enum: ['INR'], default: 'INR', immutable: true },
   openingPaise: { type: Number, required: true, immutable: true, validate: Number.isSafeInteger },
   selectedAt: Date,
+  goal: { type: new Schema({
+    name: { type: String, required: true, trim: true, maxlength: 80 },
+    targetPaise: { type: Number, required: true, min: 1, validate: Number.isSafeInteger },
+  }, { _id: false }), default: undefined },
 }, { timestamps: true });
 
 AccountSchema.index({ userId: 1, selectedAt: -1, _id: 1 });

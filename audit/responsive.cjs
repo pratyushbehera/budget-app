@@ -75,6 +75,7 @@ Object.assign(fixtures,{
   await page.locator("dialog").waitFor({state:"hidden"});
   assert.equal(writes[0].accountId,"bank");
   assert.equal(writes[0].amount,450);
+  await page.getByText("Transaction saved", {exact:true}).first().waitFor({state:"hidden",timeout:15000});
   await click("Menu");
   await click("Close");
   await click("Activity");

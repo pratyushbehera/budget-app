@@ -71,3 +71,22 @@ exports.reverse = async (req, res) => {
   if (!transfer) return res.status(404).json({ message: 'Transfer unavailable' });
   res.json({ transfer });
 };
+
+exports.update = async (req, res) => {
+  const { name, type, goal } = req.body || {};
+  if (typeof name !== 'string' || !name.trim() || !['bank', 'wallet', 'cash'].includes(type))
+    return res.status(400).json({ message: 'Invalid account name or type' });
+  const update = { $set: { name, type } };
+  if (goal === null) update.$unset = { goal: 1 };
+  else if (goal !== undefined) {
+    if (typeof goal.name !== 'string' || !goal.name.trim() ||
+        !Number.isSafeInteger(goal.targetPaise) || goal.targetPaise <= 0)
+      return res.status(400).json({ message: 'Enter a goal name and positive target in paise' });
+    update.$set.goal = { name: goal.name, targetPaise: goal.targetPaise };
+  }
+  const account = await Account.findOneAndUpdate(
+    { userId: req.user.id, _id: req.params.id }, update, { new: true, runValidators: true },
+  );
+  if (!account) return res.status(404).json({ message: 'Account unavailable' });
+  res.json({ account });
+};

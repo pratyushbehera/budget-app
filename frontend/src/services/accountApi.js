@@ -1,4 +1,4 @@
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useQuery, useInfiniteQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useSelector } from "react-redux";
 import { api } from "./apiClient";
 
@@ -12,11 +12,26 @@ export function useAccounts() {
   });
 }
 
-export function useCreateAccount() {
+const base = "/api/v1/accounts";
+
+export function useAccountAction() {
   const cache = useQueryClient();
   return useMutation({
     retry: false,
-    mutationFn: body => api.post("/api/v1/accounts", body),
-    onSuccess: () => cache.invalidateQueries({ queryKey: ["accounts"] }),
+    mutationFn: ({ path = "", body, method = "put" }) => api[method](base + path, body),
+    onSuccess: () => Promise.all(["accounts", "transfers"].map(key =>
+      cache.invalidateQueries({ queryKey: [key] }),
+    )),
+  });
+}
+
+export function useTransfers() {
+  const userId = useSelector(s => s.auth.user?._id);
+  return useInfiniteQuery({
+    queryKey: ["transfers", userId],
+    enabled: !!userId,
+    initialPageParam: "",
+    queryFn: ({ pageParam }) => api.get(`${base}/transfers${pageParam ? `?before=${pageParam}` : ""}`),
+    getNextPageParam: ({ transfers }) => transfers.length === 50 ? transfers.at(-1)._id : undefined,
   });
 }

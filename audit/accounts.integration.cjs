@@ -69,6 +69,13 @@ async function run() {
     const bank = await create(alex,'Bank','bank',10000);
     const wallet = await create(alex,'Wallet','wallet',0);
     const other = await create(riya,'Cash','cash',100);
+    const edit = {name:"Pocket",type:"wallet",goal:{name:"Trip",targetPaise:50000},openingPaise:999};
+    await riya("PUT",base+"/"+wallet,edit,404);
+    await alex("PUT",base+"/"+wallet,{...edit,goal:{name:"Trip",targetPaise:0}},400);
+    const saved = (await alex("PUT",base+"/"+wallet,edit)).account;
+    assert.equal(saved.goal.targetPaise,50000);
+    assert.equal(saved.openingPaise,0);
+    assert.equal((await alex("PUT",base+"/"+wallet,{...edit,name:"Wallet",goal:null})).account.goal,undefined);
     const totals = async expected => {
       const {accounts} = await alex('GET',base);
       assert.deepEqual(Object.fromEntries(accounts.map(r=>[r.name,r.balancePaise])),expected);

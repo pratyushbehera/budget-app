@@ -12,7 +12,7 @@ import Button from "@/shared/system/Button";
 export function DateRangePicker() {
   const dispatch = useDispatch();
   const { dateMode, selectedMonth, startDate, endDate } = useSelector(
-    (state) => state.app
+    (state) => state.app,
   );
 
   const [isOpen, setIsOpen] = useState(false);
@@ -43,7 +43,7 @@ export function DateRangePicker() {
           month: monthStr,
           startDate: null,
           endDate: null,
-        })
+        }),
       );
     } else if (tempMode === "year") {
       const yearStr = format(internalDate, "yyyy");
@@ -55,7 +55,7 @@ export function DateRangePicker() {
           month: yearStr,
           startDate: start,
           endDate: end,
-        })
+        }),
       );
     } else if (tempMode === "range") {
       const [start, end] = internalRange;
@@ -66,7 +66,7 @@ export function DateRangePicker() {
             startDate: format(start, "yyyy-MM-dd"),
             endDate: format(end, "yyyy-MM-dd"),
             month: `${format(start, "MMM d")} - ${format(end, "MMM d, yyyy")}`,
-          })
+          }),
         );
       }
     }
@@ -81,7 +81,7 @@ export function DateRangePicker() {
     } else if (dateMode === "range" && startDate && endDate) {
       return `${format(new Date(startDate), "MMM d, yy")} - ${format(
         new Date(endDate),
-        "MMM d, yy"
+        "MMM d, yy",
       )}`;
     }
     return "Select Date";
