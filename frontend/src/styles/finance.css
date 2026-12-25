@@ -236,3 +236,74 @@
 @media (min-width: 900px) {
   .fp-main .fp-chat { height: calc(100dvh - 178px); }
 }
+
+/* Shared sheet controls and compact list rows */
+.fp-welcome,.fp-group-title,.fp-person,.fp-year,.fp-actions,.fp-switch,.fp-budget-line {
+  display:flex; align-items:center; gap:10px; min-width:0;
+}
+.fp-welcome>div,.fp-group-title>div,.fp-person>div { flex:1; min-width:0; overflow-wrap:anywhere; }
+.fp-ui .fp-welcome .fp-mark { width:32px; height:32px; }
+.fp-ui.fp-stack,.fp-ui .fp-stack { display:grid; gap:16px; min-width:0; }
+.fp-ui .fp-sheet h2 { font-size:21px; letter-spacing:-.6px; }
+.fp-ui .fp-sheet .fp-stack { margin-top:14px; }
+.fp-ui .fp-stack [role=alert] { color:#fc8787; }
+.light .fp-stack [role=alert] { color:#a02c35; }
+.fp-ui label.fp-field { display:grid; gap:8px; color:var(--muted); font-size:13px; font-weight:550; }
+.fp-ui .fp-field input,.fp-ui .fp-field textarea,.fp-ui .fp-stack input[type=date],.fp-ui .fp-budget-line input {
+  padding:12px; background:var(--bg); color:var(--text); border:1px solid var(--line);
+  border-radius:14px; font-size:16px; min-width:0; min-height:48px;
+}
+.fp-ui .fp-field input,.fp-ui .fp-field textarea { width:100%; resize:vertical; }
+.fp-ui .fp-actions button { flex:1; margin:0; min-height:50px; }
+.fp-ui .fp-actions .primary { flex:1.65; }
+.fp-ui button.secondary,.fp-ui button.danger,.fp-ui .fp-period {
+  padding:10px 14px; font-weight:600; border-radius:16px; border:1px solid var(--line); background:var(--card);
+}
+.fp-ui button.danger { color:#fff; background:#ba3842; border-color:transparent; }
+.fp-ui .fp-period { font-size:14px; gap:10px; color:var(--text); }
+.fp-ui .fp-period svg { color:var(--mint); width:17px; }
+.fp-ui .fp-switch { padding:4px; gap:4px; background:var(--bg); border:1px solid var(--line); border-radius:17px; }
+.fp-ui .fp-switch button { flex:1; font-weight:600; font-size:14px; text-transform:capitalize; }
+.fp-ui .fp-months,.fp-ui .fp-options-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; }
+.fp-ui .fp-options-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
+.fp-ui :is(.fp-options-grid,.fp-months,.fp-switch) button {
+  font-size:14px; border-radius:13px; color:var(--muted); padding:8px; border:1px solid transparent;
+}
+.fp-ui :is(.fp-months,.fp-options-grid) button { min-height:50px; border-color:var(--line); }
+.fp-ui :is(.fp-months,.fp-switch,.fp-options-grid) button[aria-pressed=true] {
+  background:color-mix(in srgb,var(--mint) 12%,transparent); color:var(--mint); border-color:var(--mint); font-weight:650;
+}
+.fp-ui .fp-year { justify-content:space-between; font-size:22px; }
+.fp-ui :is(.fp-year,.fp-group-title,.fp-person,.fp-budget-line) button {
+  width:44px; flex:none; border-radius:50%; color:var(--muted); background:var(--card); border:1px solid var(--line);
+}
+.fp-ui .fp-editor { max-width:740px; margin:auto; }
+.fp-editor .fp-switch { background:var(--card); }
+.fp-ui .fp-totals { display:flex; flex-wrap:wrap; padding:16px; gap:12px; }
+.fp-totals div { flex:1; font-size:17px; font-weight:600; overflow-wrap:anywhere; }
+.fp-totals small,.fp-ui .fp-bucket>small { font-size:12px; margin-bottom:6px; font-weight:500; }
+.fp-ui .fp-bucket,.fp-ui .fp-people { padding:14px; }
+.fp-budget-line { padding:8px 0; gap:6px; }
+.fp-budget-line label { flex:1; min-width:0; gap:6px; overflow-wrap:anywhere; }
+.fp-ui .fp-budget-line input { width:45%; text-align:right; font-variant-numeric:tabular-nums; }
+.fp-ui .fp-budget-line button,.fp-ui .fp-person button { background:none; border:none; }
+.fp-ui .fp-person { padding:12px 0; font-size:15px; gap:8px; }
+.fp-person+.fp-person,.fp-budget-line+.fp-budget-line { border-top:1px solid var(--line); }
+.fp-people { margin-top:8px; }
+.fp-person small { font-size:12px; }
+.fp-initial,.fp-ui .fp-role { background:color-mix(in srgb,var(--mint) 12%,transparent); color:var(--mint); border-radius:24px; }
+.fp-initial { display:grid; place-items:center; width:38px; height:38px; font-weight:650; }
+.fp-ui .fp-role { padding:5px 10px; }
+.fp-ui .fp-group-title p { margin-top:4px; font-size:14px; }
+.fp-ui .fp-stack button:disabled { opacity:.5; cursor:default; }
+@media(min-width:900px) {
+  .fp-welcome .fp-mark { display:none; }
+  .fp-group-title+.fp-actions { max-width:380px; }
+}
+@media(max-width:365px) {
+  .fp-ui .fp-welcome { gap:4px; }
+  .fp-ui .fp-welcome .fp-mark { width:24px; height:24px; }
+  .fp-ui .fp-welcome small { letter-spacing:.5px; }
+  .fp-ui .fp-welcome h1 { font-size:21px; }
+  .fp-ui .fp-actions button { font-size:14px; padding-inline:6px; }
+}

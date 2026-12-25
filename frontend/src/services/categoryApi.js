@@ -21,11 +21,11 @@ export const useDeleteCategory = () => {
     },
   });
 };
-export const useAddCategory = () => {
+export const useSaveCategory = () => {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: ({ category }) => api.post("/api/categories", category),
+    mutationFn: ({ id, category }) => id ? api.put(`/api/categories/${id}`, category) : api.post("/api/categories", category),
     onSuccess: () => {
       // Refresh cached transactions to reflect edit
       for (const key of ["categories", "dashboard", "plans", "transactions"]) queryClient.invalidateQueries({ queryKey: [key] });

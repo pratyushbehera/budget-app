@@ -1,192 +1,63 @@
-import { useState, useEffect } from "react";
-import DatePicker from "react-datepicker";
+import { useState } from "react";
+import { CalendarDays, ChevronDown, ChevronLeft, ChevronRight } from "lucide-react";
 import { useDispatch, useSelector } from "react-redux";
+import { format, parseISO } from "date-fns";
 import { setDateRange } from "../../app/store/appSlice";
-import { CalendarDays, X } from "lucide-react";
-import { motion, AnimatePresence } from "framer-motion";
-import { format } from "date-fns";
-import "react-datepicker/dist/react-datepicker.css";
-import "./DateRangePicker.css";
-import Button from "@/shared/system/Button";
+import { Sheet } from "./Sheet";
+
+const months = Array.from({ length: 12 }, (_, i) => format(new Date(2020, i), "MMM"));
+
+function PeriodSheet({ current, close }) {
+  const dispatch = useDispatch();
+  const today = format(new Date(), "yyyy-MM-dd");
+  const anchor = current.dateMode === "range" ? current.startDate : current.selectedMonth;
+  const [year, setYear] = useState(Number(anchor.slice(0, 4)));
+  const [month, setMonth] = useState(Number(anchor.slice(5, 7)) || Number(today.slice(5, 7)));
+  const [mode, setMode] = useState(current.dateMode);
+  const [start, setStart] = useState(current.dateMode === "range" ? current.startDate : today);
+  const [end, setEnd] = useState(current.dateMode === "range" ? current.endDate : today);
+  const range = mode === "range";
+  const valid = !range || (start && end && start <= end);
+  function apply() {
+    const annual = mode === "year";
+    const label = annual ? String(year) : `${year}-${String(month).padStart(2, "0")}`;
+    dispatch(setDateRange({
+      mode, month: range ? `${format(parseISO(start), "d MMM yy")} – ${format(parseISO(end), "d MMM yy")}` : label,
+      startDate: range ? start : annual ? `${year}-01-01` : null,
+      endDate: range ? end : annual ? `${year}-12-31` : null,
+    }));
+    close();
+  }
+  return <Sheet title="Choose period" onClose={close}>
+    <div className="fp-stack">
+      <div className="fp-switch">
+        {["month", "year", "range"].map(key => <button key={key} aria-pressed={mode === key} onClick={() => setMode(key)}>{key}</button>)}
+      </div>
+      {range ? <>
+        <label>From<input type="date" value={start} onChange={e => setStart(e.target.value)} /></label>
+        <label>To<input type="date" min={start} value={end} onChange={e => setEnd(e.target.value)} /></label>
+        {!valid && <p role="alert">Choose an end date on or after the start date.</p>}
+      </> : <>
+        <div className="fp-year">
+          <button aria-label="Previous year" disabled={year <= 1000} onClick={() => setYear(year - 1)}><ChevronLeft /></button>
+          <strong>{year}</strong>
+          <button aria-label="Next year" disabled={year >= 9999} onClick={() => setYear(year + 1)}><ChevronRight /></button>
+        </div>
+        {mode === "month" && <div className="fp-months">
+          {months.map((name, i) => <button key={name} aria-pressed={i + 1 === month} onClick={() => setMonth(i + 1)}>{name}</button>)}
+        </div>}
+      </>}
+      <button className="primary" disabled={!valid} onClick={apply}>Apply period</button>
+    </div>
+  </Sheet>;
+}
 
 export function DateRangePicker() {
-  const dispatch = useDispatch();
-  const { dateMode, selectedMonth, startDate, endDate } = useSelector(
-    (state) => state.app,
-  );
-
-  const [isOpen, setIsOpen] = useState(false);
-  const [tempMode, setTempMode] = useState(dateMode);
-
-  // Internal state for pickers
-  const [internalDate, setInternalDate] = useState(new Date());
-  const [internalRange, setInternalRange] = useState([null, null]);
-
-  useEffect(() => {
-    if (dateMode === "month") {
-      const [year, month] = selectedMonth.split("-");
-      setInternalDate(new Date(year, month - 1));
-    } else if (dateMode === "year") {
-      setInternalDate(new Date(selectedMonth, 0));
-    } else if (dateMode === "range" && startDate && endDate) {
-      setInternalRange([new Date(startDate), new Date(endDate)]);
-    }
-    setTempMode(dateMode);
-  }, [dateMode, selectedMonth, startDate, endDate, isOpen]);
-
-  const handleApply = () => {
-    if (tempMode === "month") {
-      const monthStr = format(internalDate, "yyyy-MM");
-      dispatch(
-        setDateRange({
-          mode: "month",
-          month: monthStr,
-          startDate: null,
-          endDate: null,
-        }),
-      );
-    } else if (tempMode === "year") {
-      const yearStr = format(internalDate, "yyyy");
-      const start = `${yearStr}-01-01`;
-      const end = `${yearStr}-12-31`;
-      dispatch(
-        setDateRange({
-          mode: "year",
-          month: yearStr,
-          startDate: start,
-          endDate: end,
-        }),
-      );
-    } else if (tempMode === "range") {
-      const [start, end] = internalRange;
-      if (start && end) {
-        dispatch(
-          setDateRange({
-            mode: "range",
-            startDate: format(start, "yyyy-MM-dd"),
-            endDate: format(end, "yyyy-MM-dd"),
-            month: `${format(start, "MMM d")} - ${format(end, "MMM d, yyyy")}`,
-          }),
-        );
-      }
-    }
-    setIsOpen(false);
-  };
-
-  const getDisplayText = () => {
-    if (dateMode === "month") {
-      return format(new Date(`${selectedMonth}-01`), "MMMM yyyy");
-    } else if (dateMode === "year") {
-      return `Year ${selectedMonth}`;
-    } else if (dateMode === "range" && startDate && endDate) {
-      return `${format(new Date(startDate), "MMM d, yy")} - ${format(
-        new Date(endDate),
-        "MMM d, yy",
-      )}`;
-    }
-    return "Select Date";
-  };
-
-  return (
-    <div className="relative">
-      <Button
-        onClick={() => setIsOpen(!isOpen)}
-        variant="ghost"
-        className="border"
-        leftIcon={<CalendarDays className="text-primary-500" />}
-      >
-        {getDisplayText()}
-      </Button>
-
-      <AnimatePresence>
-        {isOpen && (
-          <>
-            <div
-              className="fixed inset-0 z-40 bg-black/5 backdrop-blur-[2px]"
-              onClick={() => setIsOpen(false)}
-            />
-            <motion.div
-              initial={{ opacity: 0, y: 10, scale: 0.95 }}
-              animate={{ opacity: 1, y: 0, scale: 1 }}
-              exit={{ opacity: 0, y: 10, scale: 0.95 }}
-              className="absolute left-0 lg:left-auto lg:right-0  mt-3 z-40 bg-white dark:bg-gray-950 rounded-[2rem] shadow-2xl border border-gray-100 dark:border-gray-800 p-6 min-w-[350px]"
-            >
-              <div className="flex justify-between items-center mb-6">
-                <h3 className="text-lg font-black text-gray-900 dark:text-white">
-                  Select Period
-                </h3>
-                <Button
-                  onClick={() => setIsOpen(false)}
-                  variant="ghost"
-                  size="icon-sm"
-                  leftIcon={<X size={16} strokeWidth={2} />}
-                  className="border hover:text-tertiary-500"
-                ></Button>
-              </div>
-
-              {/* Mode Switcher */}
-              <div className="flex justify-between bg-gray-100 dark:bg-gray-950 rounded-2xl mb-6">
-                {["month", "year", "range"].map((mode) => (
-                  <Button
-                    key={mode}
-                    size="sm"
-                    variant={tempMode === mode ? "primary" : "ghost"}
-                    onClick={() => setTempMode(mode)}
-                    className="uppercase tracking-wider border"
-                  >
-                    {mode}
-                  </Button>
-                ))}
-              </div>
-
-              <div className="flex justify-center date-picker-container">
-                {tempMode === "month" && (
-                  <DatePicker
-                    selected={internalDate}
-                    onChange={(date) => setInternalDate(date)}
-                    showMonthYearPicker
-                    inline
-                    calendarClassName="premium-calendar"
-                  />
-                )}
-                {tempMode === "year" && (
-                  <DatePicker
-                    selected={internalDate}
-                    onChange={(date) => setInternalDate(date)}
-                    showYearPicker
-                    dateFormat="yyyy"
-                    inline
-                    calendarClassName="premium-calendar"
-                  />
-                )}
-                {tempMode === "range" && (
-                  <DatePicker
-                    selectsRange={true}
-                    startDate={internalRange[0]}
-                    endDate={internalRange[1]}
-                    onChange={(update) => setInternalRange(update)}
-                    inline
-                    calendarClassName="premium-calendar"
-                  />
-                )}
-              </div>
-
-              <div className="mt-8">
-                <Button
-                  onClick={handleApply}
-                  disabled={
-                    tempMode === "range" &&
-                    (!internalRange[0] || !internalRange[1])
-                  }
-                  className="w-full"
-                >
-                  Apply Selection
-                </Button>
-              </div>
-            </motion.div>
-          </>
-        )}
-      </AnimatePresence>
-    </div>
-  );
+  const current = useSelector(state => state.app);
+  const [open, setOpen] = useState(false);
+  const label = current.dateMode === "month" ? format(parseISO(`${current.selectedMonth}-01`), "MMMM yyyy") : current.selectedMonth;
+  return <div className="fp-ui">
+    <button className="fp-period" onClick={() => setOpen(true)} aria-haspopup="dialog"><CalendarDays />{label}<ChevronDown /></button>
+    {open && <PeriodSheet current={current} close={() => setOpen(false)} />}
+  </div>;
 }

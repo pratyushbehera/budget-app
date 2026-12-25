@@ -318,9 +318,12 @@ exports.removeMember = async (req, res) => {
     if (group.createdBy.toString() !== req.user.id)
       return res.status(403).json({ message: 'Not authorized' });
 
-    group.members = group.members.filter(
-      (m) => m.userId?.toString() !== memberId,
-    );
+    const target = group.members.find(m => memberId
+      ? m.userId?.toString() === memberId
+      : !m.userId && m.status === 'pending' && m.email === req.body.email);
+    if (!target || target.userId?.toString() === req.user.id)
+      return res.status(400).json({ message: 'Choose a non-admin member or pending invitation' });
+    group.members.pull(target._id);
 
     await group.save();
 
@@ -331,6 +334,7 @@ exports.removeMember = async (req, res) => {
       data: { removedUserId: memberId },
     });
 
+    if (!memberId) return res.json({ message: 'Invitation cancelled' });
     // 🔔 Notification for Removed User
     const Notification = require('../models/Notification');
     await Notification.create({

@@ -1,3 +1,4 @@
+import { Logo } from "./Logo";
 import { useEffect, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { X, Download } from "lucide-react";
@@ -87,11 +88,7 @@ export const PWAInstallPrompt = () => {
 
           <div className="flex items-start gap-3">
             <div className="p-2 rounded-xl bg-primary-100 dark:bg-primary-900/30">
-              <img
-                src="/logo.png"
-                alt="FinPal Logo"
-                className="w-10 h-10 object-contain"
-              />
+              <Logo />
             </div>
 
             <div className="flex-1">

@@ -1,6 +1,7 @@
+import { Logo } from "../../shared/components/Logo";
 import { useEffect, useState } from "react";
 import { Outlet, useLocation, useMatch, useNavigate } from "react-router-dom";
-import { ArrowLeftRight, Eye, EyeOff, Home, Menu, Moon, PieChart, Plus, Sun, Users, Waves } from "lucide-react";
+import { ArrowLeftRight, Eye, EyeOff, Home, Menu, Moon, PieChart, Plus, Sun, Users } from "lucide-react";
 import { useSelector } from "react-redux";
 import { useTheme } from "../../contexts/ThemeContext";
 import { useAuth } from "../../contexts/AuthContext";
@@ -45,12 +46,12 @@ export default function ProtectedLayout() {
     <div className={theme === "light" ? "fp-shell light" : "fp-shell"}>
       <main className="fp-main">
         <div className="fp-ui">
-          <div className="brand"><Waves />FinPal</div>
+          <div className="brand"><Logo />FinPal</div>
           <header className="fp-header">
-            <div>{home ? <>
+            <div>{home ? <div className="fp-welcome"><Logo /><div>
               <small>{dateMode === "month" ? formatMonthYear(selectedMonth) : selectedMonth}</small>
               <h1>Hi, {user?.firstName || "there"}</h1>
-            </> : <strong className="mobile-brand"><Waves />FinPal</strong>}</div>
+            </div></div> : <strong className="mobile-brand"><Logo />FinPal</strong>}</div>
             <button aria-label="Menu" onClick={() => setSheet("menu")}><Menu /></button>
             {home && <button aria-label="Hide amounts" aria-pressed={hidden} onClick={() => setHidden(!hidden)}>
               {hidden ? <EyeOff /> : <Eye />}

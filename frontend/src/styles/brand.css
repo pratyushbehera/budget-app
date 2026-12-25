@@ -1,0 +1,36 @@
+.fp-mark {
+  position: relative;
+  display: inline-block;
+  width: 36px;
+  height: 36px;
+  flex: none;
+  color: inherit;
+}
+.fp-mark i {
+  position: absolute;
+  inset: -10%;
+  background: currentColor;
+  mask: url("/logo.png") center / contain no-repeat;
+}
+.fp-loading {
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  min-height: 70dvh;
+  gap: 14px;
+  font-size: 14px;
+}
+.fp-stacking { width: 64px; height: 64px; }
+.fp-stacking i { animation: fp-stack 1.8s ease-in-out infinite both; }
+.fp-stacking i:nth-child(1) { clip-path: polygon(0 55%,44% 81%,100% 42%,100% 100%,0 100%); }
+.fp-stacking i:nth-child(2) { clip-path: polygon(0 42%,44% 68%,100% 29%,100% 42%,44% 81%,0 55%); animation-delay: .13s; }
+.fp-stacking i:nth-child(3) { clip-path: polygon(0 29%,44% 55%,100% 16%,100% 29%,44% 68%,0 42%); animation-delay: .26s; }
+.fp-stacking i:nth-child(4) { clip-path: polygon(0 0,100% 0,100% 16%,44% 55%,0 29%); animation-delay: .39s; }
+@keyframes fp-stack {
+  0%, 100% { transform: translateY(-14%); opacity: 0; }
+  20%, 73% { transform: translateY(0); opacity: 1; }
+  90% { transform: translateY(5%); opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .fp-stacking i { animation: none; }
+}

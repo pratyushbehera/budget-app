@@ -1,6 +1,6 @@
 import Typography from "@/shared/system/Typography";
 
-const LOGO_URL = "/logo.png";
+import { Logo } from "../../../shared/components/Logo";
 
 export function Hero() {
   return (
@@ -17,11 +17,7 @@ export function Hero() {
       {/* Brand */}
       <header className="relative z-10 w-full max-w-7xl mx-auto px-6 lg:px-8 pt-6 lg:pt-8">
         <div className="flex items-center gap-3">
-          <img
-            src={LOGO_URL}
-            alt="FinPal logo"
-            className="h-12 w-12 lg:h-14 lg:w-14"
-          />
+          <Logo />
 
           <Typography
             variant="h1"

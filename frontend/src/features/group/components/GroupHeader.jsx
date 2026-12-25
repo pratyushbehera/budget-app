@@ -1,103 +1,33 @@
 import { useState } from "react";
-import { Edit, Trash2, LogOut, UserPlus, Plus } from "lucide-react";
+import { useNavigate } from "react-router-dom";
+import { Pencil, Trash2, UserPlus, Plus } from "lucide-react";
 import { EditGroup } from "./EditGroup";
-import { useDeleteGroup, useLeaveGroup } from "../../../services/groupApi";
-import InviteMemberModal from "./InviteMember";
+import { useDeleteGroup } from "../../../services/groupApi";
+import InviteMember from "./InviteMember";
+import { ConfirmSheet } from "../../../shared/components/ConfirmSheet";
 import { AddTransaction } from "../../transactions/components/AddTransaction";
 
-import Button from "@/shared/system/Button";
-
-
-const GroupHeader = ({ group, isAdmin }) => {
-  const [editGroup, setEditGroup] = useState(false);
-  const [inviteModal, setInviteModal] = useState(false);
-  const deleteGroup = useDeleteGroup(group._id);
-  const leaveGroup = useLeaveGroup(group._id);
-  const [showAddModal, setShowAddModal] = useState(false);
-
-  return (
-    <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
-      <div className="fp-ui min-w-0"><h1 className="break-words">{group.name}</h1>
-        {group.description && <p>{group.description}</p>}
-      </div>
-
-      <div className="flex flex-wrap gap-3 items-center">
-        {isAdmin && (
-          <div className="flex items-center gap-2 bg-gray-100 dark:bg-transparent border dark:border-gray-800/40 p-1.5 rounded-2xl">
-            <Button
-              size="icon-sm"
-              variant="ghost"
-              className="hover:text-primary-500"
-              title="Invite member"
-              onClick={() => setInviteModal(true)}
-            >
-              <UserPlus size={20} strokeWidth={2.5} />
-            </Button>
-            <Button
-              size="icon-sm"
-              variant="ghost"
-              className="hover:text-primary-500"
-              onClick={() => setEditGroup(true)}
-              title="Edit group"
-            >
-              <Edit size={20} strokeWidth={2.5} />
-            </Button>
-            <Button
-              size="icon-sm"
-              variant="ghost"
-              className="hover:text-rose-500"
-              onClick={() => { if (window.confirm("Delete this group?")) deleteGroup.mutate(); }}
-              title="Delete group"
-            >
-              <Trash2 size={20} strokeWidth={2.5} />
-            </Button>
-            {!isAdmin && (
-              <Button
-                size="icon-sm"
-                variant="tertiary"
-                onClick={() => leaveGroup.mutate()}
-                title="Leave group"
-              >
-                <LogOut size={22} strokeWidth={2} />
-              </Button>
-            )}
-          </div>
-        )}
-
-        <Button
-          size="md"
-          variant="primary"
-          className="btn-primary flex items-center gap-3 group px-4"
-          onClick={() => setShowAddModal(true)}
-        >
-          <Plus
-            size={24}
-            strokeWidth={3}
-            className="group-hover:rotate-90 transition-transform"
-          />
-          <span className="text-lg">Add Transaction</span>
-        </Button>
-      </div>
-
-      {editGroup && (
-        <EditGroup group={group} onClose={() => setEditGroup(false)} />
-      )}
-
-      {inviteModal && (
-        <InviteMemberModal
-          groupId={group._id}
-          onClose={() => setInviteModal(false)}
-        />
-      )}
-
-      {showAddModal && (
-        <AddTransaction
-          onClose={() => setShowAddModal(false)}
-          groupId={group._id}
-        />
-      )}
+export default function GroupHeader({ group, isAdmin }) {
+  const [sheet, open] = useState(null);
+  const navigate = useNavigate();
+  const remove = useDeleteGroup(group._id);
+  const close = () => { open(null); remove.reset(); };
+  return <div className="fp-ui fp-stack">
+    <div className="fp-group-title">
+      <div><h1>{group.name}</h1>{group.description && <p>{group.description}</p>}</div>
+      {isAdmin && <button aria-label="Edit group" onClick={() => open("edit")}><Pencil /></button>}
+      {isAdmin && <button aria-label="Delete group" onClick={() => open("delete")}><Trash2 /></button>}
     </div>
-  );
-};
-
-export default GroupHeader;
+    <div className="fp-actions">
+      <button className="primary" onClick={() => open("add")}><Plus />Add Transaction</button>
+      {isAdmin && <button className="secondary" onClick={() => open("invite")}><UserPlus />Invite</button>}
+    </div>
+    {sheet === "delete" && <ConfirmSheet title="Delete group?" action="Delete group" onClose={close} request={remove}
+      onConfirm={() => remove.mutate(undefined, { onSuccess: () => navigate("/groups", { replace: true }) })}>
+      Everyone will lose access to “{group.name}” and its balances. This cannot be undone.
+    </ConfirmSheet>}
+    {sheet === "edit" && <EditGroup group={group} onClose={close} />}
+    {sheet === "invite" && <InviteMember groupId={group._id} onClose={close} />}
+    {sheet === "add" && <AddTransaction groupId={group._id} onClose={close} />}
+  </div>;
+}

@@ -1,78 +1,21 @@
-import { useState } from "react";
-import { useToast } from "../../../contexts/ToastContext";
+import { Sheet } from "../../../shared/components/Sheet";
 import { useInviteMember } from "../../../services/groupApi";
 
-import Button from "@/shared/system/Button";
-import Modal from "@/shared/system/Modal";
-import Input from "@/shared/system/FormField/Input";
-
-const InviteMemberModal = ({ groupId, onClose }) => {
-  const [email, setEmail] = useState("");
+export default function InviteMember({ groupId, onClose }) {
   const invite = useInviteMember(groupId);
-  const { addToast } = useToast();
-
-  const handleSubmit = () => {
-    if (!email) {
-      addToast({
-        type: "error",
-        title: "Email Required",
-        message: "Please enter a valid email address.",
-      });
-      return;
-    }
-
-    invite.mutate(
-      { email },
-      {
-        onSuccess: () => {
-          addToast({
-            type: "success",
-            title: "Invite Sent",
-            message: `Invitation successfully sent to ${email}.`,
-          });
-          onClose();
-        },
-        onError: (err) => {
-          addToast({
-            type: "error",
-            title: "Failed",
-            message: err?.message || "Failed to send invitation.",
-          });
-        },
-      },
-    );
-  };
-
-  return (
-    <Modal onClose={onClose}>
-      <Modal.Header>Invite Member</Modal.Header>
-      <Modal.Body>
-        <Input
-          label="Email Recipient"
-          id="email"
-          placeholder="johndoe@email.com"
-          value={email}
-          required
-          onChange={(e) => setEmail(e.target.value)}
-          helperText="They'll receive an email to join your group."
-        />
-      </Modal.Body>
-      <Modal.Footer>
-        <Button variant="secondary" size="sm" onClick={onClose}>
-          Cancel
-        </Button>
-        <Button
-          variant="primary"
-          type="submit"
-          onClick={handleSubmit}
-          size="sm"
-          isLoading={invite.isPending}
-        >
-          {invite.isPending ? "Sending..." : "Send Invite"}
-        </Button>
-      </Modal.Footer>
-    </Modal>
-  );
-};
-
-export default InviteMemberModal;
+  function submit(event) {
+    event.preventDefault();
+    const email = new FormData(event.currentTarget).get("email").trim().toLowerCase();
+    invite.mutate({ email }, { onSuccess: onClose });
+  }
+  return <Sheet title="Invite member" onClose={onClose}>
+    <form className="fp-stack" onSubmit={submit}>
+      <label className="fp-field">Email address
+        <input name="email" type="email" autoComplete="email" placeholder="friend@example.com" required />
+      </label>
+      <small>They can share expenses after accepting the invitation.</small>
+      {invite.error && <p role="alert">{invite.error.message}</p>}
+      <button className="primary" disabled={invite.isPending}>Send invitation</button>
+    </form>
+  </Sheet>;
+}

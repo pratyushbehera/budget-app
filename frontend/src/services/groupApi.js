@@ -138,7 +138,6 @@ export const useDeleteGroup = (groupId) => {
 
     onSuccess: () => {
       qc.invalidateQueries(["groups"]);
-      window.location.href = "/dashboard";
     },
   });
 };

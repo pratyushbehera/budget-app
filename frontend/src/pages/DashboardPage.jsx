@@ -1,3 +1,4 @@
+import { LoadingPage } from "../shared/components/LoadingPage";
 import { MonthlyReport } from "../features/dashboard/components/MonthlyReport";
 import { lazy, Suspense, useState } from "react";
 import { useSelector } from "react-redux";
@@ -44,12 +45,13 @@ export default function DashboardPage() {
   const spent = Math.round((data?.overview?.totalExpense || 0) * 100);
   const remaining = budget - spent;
   const label = budget ? (remaining < 0 ? "Over budget" : "Left to spend") : "Total spent";
+  if (isLoading || plan.isLoading) return <LoadingPage page="dashboard" />;
 
   return <>
     <div className="fp-ui">
       <article className="home">
         <div className="overview">
-          {isLoading || plan.isLoading ? <p>Loading overview…</p> : error ?
+          {error ?
             <button onClick={() => refetch()}>Retry loading overview</button> :
             <button className="hero" onClick={() => navigate("/plan")}>
               <Landscape /><span>{label}</span>
@@ -76,10 +78,7 @@ export default function DashboardPage() {
       </article>
     </div>
     {!hidden && dateMode === "month" && data?.report && <MonthlyReport key={month} month={month} report={data.report} overview={data.overview} />}
-    <details className="fp-more">
-      <summary>Change period</summary>
-      <div className="fp-tools"><DateRangePicker /></div>
-    </details>
+    <div className="fp-tools"><DateRangePicker /></div>
     {!hidden && pending.length > 0 && <PendingRecurringCard items={pending} />}
     {invites.length > 0 && <PendingInviteBanner pendingCount={invites.length} />}
     {!hidden && data?.overview && <details className="fp-more" onToggle={event => setCharts(event.currentTarget.open)}>

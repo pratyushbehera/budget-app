@@ -1,3 +1,4 @@
+import { LoadingPage } from "../../shared/components/LoadingPage";
 import { Suspense, lazy } from "react";
 import { Routes, Route, Navigate } from "react-router-dom";
 import { useSelector } from "react-redux";
@@ -50,7 +51,7 @@ function VerificationRoute({ children }) {
 
 export function AppRoutes() {
   return (
-    <Suspense fallback={<div>Checking...</div>}>
+    <Suspense fallback={<LoadingPage />}>
       <Routes>
         {/* Public routes */}
         <Route path="/" element={<PublicRoute><HomePage /></PublicRoute>} />

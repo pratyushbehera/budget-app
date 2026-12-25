@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useSelector } from "react-redux";
-import { Plus, Trash2 } from "lucide-react";
+import { Pencil, Plus, Trash2 } from "lucide-react";
 import { useCategory } from "../services/categoryApi";
 import { AddCategory } from "../features/plan/components/AddCategory";
 import { DeleteCategory } from "../features/plan/components/DeleteCategory";
@@ -25,16 +25,19 @@ export default function CategoryPage() {
               <h2>{type} · {list.length}</h2>
               {!list.length && <p>No categories yet.</p>}
               {list.map(item =>
-                <button className="row" key={item._id} aria-label={`Delete ${item.name}`} onClick={() => setTarget(item)}>
-                  <span className="text-left [overflow-wrap:anywhere]">{item.name}<small className="block">{item.group}</small></span>
-                  <Trash2 size={18} className="shrink-0" />
-                </button>,
+                <div className="fp-person" key={item._id}>
+                  <div>{item.name}<small className="block">{item.group}</small></div>
+                  <button aria-label={`Edit ${item.name}`} onClick={() => setAdding(item)}><Pencil /></button>
+                  <button aria-label={`Delete ${item.name}`} onClick={() => setTarget(item)}>
+                    <Trash2 size={18} className="shrink-0" />
+                  </button>
+                </div>,
               )}
             </section>;
           })}
         </div>}
     </div>
-    {adding && <AddCategory onClose={() => setAdding(false)} />}
+    {adding && <AddCategory item={adding === true ? undefined : adding} onClose={() => setAdding(false)} />}
     {target && <DeleteCategory category={target} onClose={() => setTarget(null)} />}
   </>;
 }
