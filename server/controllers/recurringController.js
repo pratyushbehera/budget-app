@@ -1,11 +1,8 @@
+const { postingFor } = require('../utils/accountLedger');
 const { active, splitError } = require('../utils/groupLedger');
 const { RecurringInstance, RecurringRule } = require("../models/Recurring");
 const { Transaction } = require("../models/Budget");
 const Group = require("../models/Group");
-
-function uid() {
-  return Math.random().toString(36).slice(2, 9);
-}
 
 exports.getRecurringInstances = async (req, res) => {
   try {
@@ -57,7 +54,7 @@ exports.approveRecurringInstance = async (req, res) => {
     }
 
     const rule = await RecurringRule.findById(instance.recurringRuleId);
-    if (!rule) {
+    if (!rule || String(rule.userId) !== String(req.user.id)) {
       return res.status(400).json({ message: "Rule not found" });
     }
 
@@ -69,8 +66,9 @@ exports.approveRecurringInstance = async (req, res) => {
     } else if (rule.splitDetails?.length) {
       return res.status(400).json({ message: 'Review legacy rule with missing group before approval' });
     }
-    const tx = await Transaction.create({
-      id: uid(),
+    const tx = new Transaction({
+      // The existing unique transaction ID prevents duplicate cash movements on retry.
+      id: `recurring-${instance.id}`,
       userId: req.user.id,
       paidBy: rule.groupId ? rule.paidBy : req.user.id,
       date: date || instance.dueDate,
@@ -87,12 +85,16 @@ exports.approveRecurringInstance = async (req, res) => {
       recurringInstanceId: instance._id,
     });
 
+    tx.posting = await postingFor(tx, req.user.id, req.body.accountId, true);
+    await tx.save();
     instance.status = "approved";
     instance.transactionId = tx._id;
     await instance.save();
 
     res.json({ transaction: tx });
   } catch (err) {
+    if (err.status === 400) return res.status(400).json({ message: err.message });
+    if (err.code === 11000) return res.status(409).json({ message: 'Recurring payment already recorded' });
     console.error("Approve recurring error:", err);
     res.status(500).json({ message: err.message });
   }

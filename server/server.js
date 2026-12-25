@@ -25,6 +25,7 @@ app.use(compression());
 app.get("/", (req, res) => res.send({ status: "Budget App API running" }));
 
 // Feature routes
+app.use('/api/v1/accounts', require('./routes/accountRoutes'));
 app.use("/api/auth", authRoutes);
 app.use("/api/transactions", transactionRoutes);
 app.use("/api/plans", planRoutes);
@@ -38,5 +39,7 @@ app.use("/api", recurringRoutes);
 
 (async () => {
   await connectDB();
+  // Enforce account uniqueness and retry protection before accepting writes.
+  await Promise.all([require('./models/Account').init(), require('./models/Transfer').init()]);
   app.listen(PORT, () => console.log(`Server running on port ${PORT}`));
 })();

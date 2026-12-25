@@ -1,3 +1,4 @@
+const { postingFor } = require('../utils/accountLedger');
 const { personalTransactions } = require('../utils/personalTransactions');
 const { active, splitError, isSettlement } = require('../utils/groupLedger');
 const { Transaction } = require("../models/Budget");
@@ -75,6 +76,7 @@ exports.addTransaction = async (req, res) => {
       splitDetails: groupId ? splitDetails : [],
     });
 
+    transaction.posting = await postingFor(transaction, req.user.id, req.body.accountId, true);
     const saved = await transaction.save();
 
     if (groupId) {
@@ -93,6 +95,7 @@ exports.addTransaction = async (req, res) => {
 
     return res.status(201).json(saved);
   } catch (err) {
+    if (err.status === 400) return res.status(400).json({ message: err.message });
     console.error("Add transaction error:", err);
     res.status(400).json({ message: err.message });
   }
@@ -175,8 +178,7 @@ exports.editTransaction = async (req, res) => {
   try {
     const { id } = req.params;
 
-    // Fetch existing transaction
-    const transaction = await Transaction.findOne({ id });
+    const transaction = await Transaction.findOne({ id }, '+posting');
 
     if (!transaction) {
       return res.status(404).json({ message: "Transaction not found" });
@@ -257,6 +259,7 @@ exports.editTransaction = async (req, res) => {
       transaction.paidBy = req.user.id;
       transaction.splitDetails = [];
     }
+    transaction.posting = await postingFor(transaction, req.user.id, req.body.accountId, false);
     const updated = await transaction.save();
 
     // ---------- LOG ACTIVITY (only if group exists now or before) ----------
@@ -309,6 +312,8 @@ exports.editTransaction = async (req, res) => {
 
     res.json(updated);
   } catch (err) {
+    if (err.status === 400) return res.status(400).json({ message: err.message });
+    if (err.name === 'VersionError') return res.status(409).json({ message: 'Transaction changed. Refresh before editing.' });
     console.error("Edit transaction error:", err);
     res.status(500).json({ message: err.message });
   }

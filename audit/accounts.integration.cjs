@@ -1,0 +1,153 @@
+// Isolated HTTP regression test. Never reads MONGODB_URI or application secrets.
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+const { spawn } = require('node:child_process');
+const { once } = require('node:events');
+const { randomUUID } = require('node:crypto');
+const serverRequire = require('node:module').createRequire(require.resolve('../server/package.json'));
+const mongoose = serverRequire('mongoose');
+const express = serverRequire('express');
+const jwt = serverRequire('jsonwebtoken');
+const User = require('../server/models/User');
+const Category = require('../server/models/Category');
+const Group = require('../server/models/Group');
+const Account = require('../server/models/Account');
+const Transfer = require('../server/models/Transfer');
+const { Transaction } = require('../server/models/Budget');
+
+async function run() {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'finpal-test-'));
+  const port = 30000 + Math.floor(Math.random() * 20000);
+  const mongo = spawn(process.env.MONGOD || 'mongod', [
+    '--dbpath', dir, '--bind_ip', '127.0.0.1', '--port', String(port),
+    '--nounixsocket', '--logpath', path.join(dir, 'mongo.log'),
+  ]);
+  let server;
+  try {
+    await once(mongo, 'spawn');
+    for (let i = 0; i < 150; i++) {
+      if (mongo.exitCode !== null) throw new Error('Test mongod exited during startup');
+      const log = path.join(dir, 'mongo.log');
+      if (fs.existsSync(log) && fs.readFileSync(log, 'utf8').includes('Waiting for connections')) break;
+      if (i === 149) throw new Error('Test mongod startup timeout');
+      await new Promise(resolve => setTimeout(resolve, 100));
+    }
+    await mongoose.connect(`mongodb://127.0.0.1:${port}/finpal_test`);
+    await Promise.all([Account.init(), Transfer.init(), Transaction.init()]);
+    process.env.JWT_SECRET = randomUUID();
+    const app = express();
+    app.use(express.json());
+    app.use('/api/v1/accounts', require('../server/routes/accountRoutes'));
+    app.use('/api/transactions', require('../server/routes/transactionRoutes'));
+    app.use('/api', require('../server/routes/recurringRoutes'));
+    server = app.listen(0, '127.0.0.1');
+    await once(server, 'listening');
+    const users = await Promise.all(['Alex', 'Riya'].map(firstName => User.create({
+      firstName, lastName:'Example', email:firstName+'@example.test', password:randomUUID(),
+    })));
+    const [a,b] = users;
+    const api = user => async (method, route, body, status=200) => {
+      const response = await fetch(`http://127.0.0.1:${server.address().port}/api/${route}`, {
+        method, headers:{'Content-Type':'application/json',
+          Authorization:'Bearer '+jwt.sign({id:user.id},process.env.JWT_SECRET)},
+        body:JSON.stringify(body),
+      });
+      const result = await response.json();
+      assert.ok([].concat(status).includes(response.status),route+' '+response.status+' '+JSON.stringify(result));
+      return result;
+    };
+    const alex = api(a), riya = api(b);
+    const base = 'v1/accounts', transfers = base+'/transfers';
+    const category = await Category.create({userId:a.id,name:'Food',type:'Expense',group:'Needs'});
+    const income = await Category.create({userId:a.id,name:'Pay',type:'Income',group:'Income'});
+    const tx = {id:'meal',category:'Food',categoryId:category.id,amount:12.34,date:'2026-01-15'};
+    await alex('POST','transactions',{...tx,id:'old'},201);
+    const create = async (client,name,type,openingPaise) =>
+      (await client('POST',base,{name,type,openingPaise},201)).account._id;
+    const bank = await create(alex,'Bank','bank',10000);
+    const wallet = await create(alex,'Wallet','wallet',0);
+    const other = await create(riya,'Cash','cash',100);
+    const totals = async expected => {
+      const {accounts} = await alex('GET',base);
+      assert.deepEqual(Object.fromEntries(accounts.map(r=>[r.name,r.balancePaise])),expected);
+    };
+    await alex('PUT','transactions/old',{notes:'legacy'});
+    await totals({Bank:10000,Wallet:0});
+    await alex('POST','transactions',tx,201);
+    await totals({Bank:8766,Wallet:0});
+    await alex('PUT','transactions/meal',{amount:20});
+    await totals({Bank:8000,Wallet:0});
+    await alex('PUT','transactions/meal',{accountId:wallet,categoryId:income.id,category:'Pay'});
+    await totals({Bank:10000,Wallet:2000});
+    await alex('PUT','transactions/meal',{accountId:other},400);
+    await alex('DELETE','transactions/meal');
+    await totals({Bank:10000,Wallet:0});
+    await alex('PUT',base+'/'+wallet+'/default');
+    await alex('POST','transactions',{...tx,id:'next'},201);
+    await totals({Bank:10000,Wallet:-1234});
+    console.log('PASS legacy, defaults, edits, ownership, deletion and category direction');
+
+    const move = {from:bank,to:wallet,amountPaise:2500,requestId:randomUUID()};
+    await alex('POST',transfers,{...move,to:other},404);
+    await alex('POST',transfers,{...move,to:bank},400);
+    await alex('POST',transfers,{...move,amountPaise:1.2},400);
+    const results = await Promise.all(Array.from({length:6},()=>alex('POST',transfers,move,[200,201])));
+    const {transfer} = results[0];
+    assert.ok(results.every(r=>r.transfer._id === transfer._id));
+    await alex('POST',transfers,{...move,amountPaise:1},409);
+    assert.equal((await alex('GET',transfers)).transfers.length,1);
+    assert.equal((await riya('GET',transfers)).transfers.length,0);
+    await totals({Bank:7500,Wallet:1266});
+    assert.equal((await alex('GET','transactions')).length,2);
+    const reverse = transfers+'/'+transfer._id+'/reverse';
+    await riya('PUT',reverse,undefined,404);
+    await alex('PUT',reverse);
+    await alex('PUT',reverse);
+    await totals({Bank:10000,Wallet:-1234});
+    console.log('PASS transfer retries, reversal, isolation and conservation');
+
+    const group = await Group.create({name:'Trip',createdBy:a.id,
+      members:users.map(u=>({userId:u.id,email:u.email,status:'accepted'}))});
+    const shared = {...tx,id:'trip',groupId:group.id,paidBy:b.id,amount:10,
+      splitDetails:users.map(u=>({userId:u.id,shareAmount:5}))};
+    await alex('POST','transactions',{...shared,accountId:bank},400);
+    await alex('POST','transactions',shared,201);
+    const cash = async () => (await riya('GET',base)).accounts[0].balancePaise;
+    assert.equal(await cash(),100);
+    await riya('PUT','transactions/trip',{accountId:other});
+    assert.equal(await cash(),-900);
+    const personal = (await alex('GET','transactions')).find(r=>r.id==='trip');
+    assert.equal(personal.amount,5);
+    assert.equal(personal.accountId,undefined);
+    assert.equal((await Transaction.findOne({id:'trip'})).posting,undefined);
+    await riya('PUT','transactions/trip',{paidBy:a.id});
+    assert.equal(await cash(),100);
+    await totals({Bank:10000,Wallet:-1234});
+    console.log('PASS group confirmation, full payment, private account and payer change');
+
+    const {RecurringRule,RecurringInstance} = require('../server/models/Recurring');
+    const rule = await RecurringRule.create({userId:a.id,title:'Lunch',type:'expense',
+      category:'Food',categoryId:category.id,amount:1.01,frequency:'weekly',
+      startDate:tx.date,nextRunAt:tx.date});
+    const instance = await RecurringInstance.create({recurringRuleId:rule.id,userId:a.id,
+      dueDate:tx.date,amount:1.01});
+    const approve = 'recurring-instances/'+instance.id+'/approve';
+    await Promise.all([alex('POST',approve,{},[200,400,409]),alex('POST',approve,{},[200,400,409])]);
+    await totals({Bank:10000,Wallet:-1335});
+    assert.equal(await Transaction.countDocuments({recurringInstanceId:instance.id}),1);
+    assert.equal((await RecurringInstance.findById(instance.id)).status,'approved');
+    console.log('PASS recurring approval charged once');
+  } finally {
+    if (server) server.close();
+    await mongoose.disconnect();
+    if (mongo.pid && mongo.exitCode === null && !mongo.signalCode) {
+      const exited = once(mongo,'exit');
+      mongo.kill();
+      await exited;
+    }
+    fs.rmSync(dir,{recursive:true,force:true});
+  }
+}
+run().catch(err=>{console.error(err); process.exitCode=1;});
