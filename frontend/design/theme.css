@@ -84,3 +84,70 @@ article{animation:enter .2s ease-out}
 @keyframes enter{from{transform:translateY(14px);opacity:0}}
 @media(max-width:365px){main,section{padding-inline:14px}header button{width:44px}h1{font-size:22px}.accounts button{padding:12px}.accounts strong{font-size:18px}.row{gap:8px;font-size:14px}.categories button{font-size:11px}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}button:active{transform:none}}
+
+/* Floating navigation. Solid surfaces remain available without backdrop filters. */
+.brand,nav [aria-label=Add] span,.recent>.row:nth-child(n+5){display:none}
+.app{max-width:680px}
+body:has(.light){background:#f4f6f4}
+nav{
+  width:min(420px,calc(100% - 32px));
+  bottom:calc(16px + env(safe-area-inset-bottom));
+  padding:7px 8px;
+  border:1px solid #ffffff36;
+  border-radius:40px;
+  box-shadow:0 10px 32px #0005,inset 0 1px 1px #ffffff26,inset 0 -1px 1px #0003;
+  background-color:var(--card);
+  background-image:linear-gradient(155deg,#ffffff14,transparent 50%,#9cf1c710);
+}
+.light nav{border-color:#ffffffcf;box-shadow:0 9px 25px #09261c22,inset 0 1px 2px white,0 0 0 1px #20423415}
+@supports ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){
+  nav{background-color:#202827bc;-webkit-backdrop-filter:blur(22px) saturate(155%);backdrop-filter:blur(22px) saturate(155%)}
+  .light nav{background-color:#f8fffbba}
+}
+nav button{border-radius:30px;height:50px;gap:3px;color:#d2dbd9}
+.light nav button{color:#38483f}
+nav button[aria-current]{background:#98e8c51c;color:var(--mint);box-shadow:inset 0 1px #ffffff1f}
+.light nav button[aria-current]{background:#147c5420;color:#09583f}
+nav button:nth-child(3){width:46px;height:46px;border-radius:50%;margin:0 4px;box-shadow:inset 0 2px 2px #fff9,0 2px 5px #06190f52,0 0 18px #89e6be24}
+aside{bottom:calc(100px + env(safe-area-inset-bottom))}
+main{padding-bottom:calc(118px + env(safe-area-inset-bottom))}
+html{scroll-padding-bottom:120px}
+@media(min-width:900px){
+  .app{max-width:none;background:radial-gradient(ellipse at 25% 0%,#4aae8612,transparent 56%),var(--bg)}
+  main{position:relative;max-width:1220px;margin:auto;padding:132px 5vw 64px}
+  .brand{position:absolute;top:40px;display:flex;gap:10px;align-items:center;font-weight:700;letter-spacing:-1px;font-size:24px}
+  .brand svg{color:var(--mint);width:30px;height:30px}
+  main>header{margin-bottom:28px}
+  main>header>button{position:absolute;top:34px;right:5vw}
+  main>header>button:nth-of-type(2){right:calc(5vw + 52px)}
+  main>header>button:first-of-type{right:calc(5vw + 104px)}
+  main>header h1{font-size:35px;letter-spacing:-1.4px}
+  main>header small{font-size:12px}
+  nav{position:absolute;top:24px;bottom:auto;width:min(54vw,600px);padding:6px}
+  nav button{flex-direction:row;font-size:14px;gap:8px;min-width:95px}
+  nav button:hover,.row:hover{background-color:#87c9ac10}
+  nav [aria-label=Add] span{display:inline}
+  nav button:nth-child(3){border-radius:25px;min-width:80px}
+  nav button:nth-child(3) svg{width:19px}
+  .home,.groups,.plan{display:grid;grid-template-columns:1.1fr 1fr;gap:32px;align-items:start}
+  .hero{padding:30px}
+  .hero strong{font-size:clamp(36px,3.6vw,52px)}
+  .hero>span,.accounts span{font-size:16px}
+  .meter{margin-top:66px;font-size:14px}
+  .accounts{gap:16px}
+  .accounts button{padding:22px;gap:18px}
+  .accounts strong{font-size:24px}
+  .recent,.activity,.panel{padding:16px 24px;border-radius:22px;border:1px solid var(--line);background:var(--card)}
+  .recent>.row:nth-child(n+5){display:flex}
+  .recent .row{min-height:75px}
+  .heading{margin:0 0 4px}
+  .overview h2{margin:28px 0 16px}
+  h2{font-size:21px}
+  .groups,.plan{grid-template-rows:auto;row-gap:0}
+  .groups .panel,.plan .hero{grid-row:1 / span 100}
+  .groups>*:not(.panel),.plan>*:not(.hero){grid-column:2}
+  .groups h2,.plan h2{margin-top:0}
+  dialog{margin:auto;border-radius:24px}
+  aside{bottom:28px}
+  html{scroll-padding-bottom:24px}
+}

@@ -114,18 +114,19 @@ function App(){
   </button>;
   return <div className={light?"app light":"app"}>
     <main>
+      <div className="brand"><Waves/>FinPal</div>
       <header><div><small>SEPTEMBER 2026</small><h1>{tab==="Home"?"Hi, Pratyush":tab}</h1></div>
         <button aria-label="About preview" onClick={()=>setSheet("about")}><HelpCircle/></button>
         <button aria-label="Hide amounts" aria-pressed={hidden} onClick={()=>setHidden(!hidden)}>{hidden?<EyeOff/>:<Eye/>}</button>
         <button aria-label="Switch theme" onClick={()=>setLight(!light)}>{light?<Moon/>:<Sun/>}</button>
       </header>
-      <article key={tab}>
-      {tab==="Home"&&<>{hero}
+      <article key={tab} className={tab.toLowerCase()}>
+      {tab==="Home"&&<><div className="overview">{hero}
         <h2>Accounts</h2><div className="accounts">{accounts.map((name,i)=><button key={name} onClick={()=>setSheet(name)}>
           <span>{i?<Wallet/>:<Landmark/>}{name}</span><strong>{balance(i)<0?"−":""}{fmt(balance(i))}</strong>
         </button>)}</div>
-        <div className="heading"><h2>Recent activity</h2><button onClick={()=>navigate("Activity")}>View all <ChevronRight size={16}/></button></div>
-        {list(rows.slice(0,3))}</>}
+        </div><div className="recent"><div className="heading"><h2>Recent activity</h2><button onClick={()=>navigate("Activity")}>View all <ChevronRight size={16}/></button></div>
+        {list(rows.slice(0,5))}</div></>}
       {tab==="Activity"&&<><input className="note" type="search" aria-label="Search activity" placeholder="Search activity" value={search} onChange={e=>setSearch(e.target.value)}/>
         {list(rows.filter(r=>(r.name+" "+r.tag).toLowerCase().includes(search.toLowerCase())))}</>}
       {tab==="Groups"&&<><div className="panel"><Waves/><h2>Goa trip</h2><p>You, Rahul and Priya</p>
@@ -138,7 +139,7 @@ function App(){
     </main>
     <nav aria-label="Main">{tabs.map(([name,Icon])=><button key={name} aria-label={name} aria-current={tab===name?"page":undefined}
       onClick={()=>name==="Add"?setSheet(tab==="Groups"?"group":"personal"):navigate(name)}>
-      <Icon/>{name!=="Add"&&name}</button>)}</nav>
+      <Icon/><span>{name}</span></button>)}</nav>
     {toast&&<aside role="status"><Check/>Saved in preview</aside>}
     {["personal","group"].includes(sheet)?<Entry group={sheet==="group"} close={()=>setSheet(null)} save={r=>{setRows([r,...rows]);setSheet(null);setSearch("");setToast(true);}}/>:
       sheet&&<Sheet title={sheet.name|| (sheet==="about"?"FinPal preview":sheet)} close={()=>setSheet(null)}>
