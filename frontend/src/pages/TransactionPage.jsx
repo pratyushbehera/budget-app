@@ -1,3 +1,4 @@
+import { ImportSheet } from "../features/imports/components/ImportSheet";
 import { useState, useMemo } from "react";
 import { useNavigate, useOutletContext } from "react-router-dom";
 import { useSelector } from "react-redux";
@@ -44,7 +45,8 @@ export default function TransactionPage() {
     <div className="fp-ui">
       <div className="heading"><h1>Activity</h1><button onClick={() => setModal("rules")}>Recurring</button></div>
     </div>
-    <div className="fp-tools"><DateRangePicker /></div>
+    <div className="fp-tools"><DateRangePicker /><button className="px-3 py-2 font-medium" onClick={() => setModal("import")}>Import</button></div>
+    {modal === "import" && <ImportSheet accounts={accounts} categories={categories} onClose={close} />}
     <div className="fp-ui">
       <article className="activity">
         <div className="fp-filters">

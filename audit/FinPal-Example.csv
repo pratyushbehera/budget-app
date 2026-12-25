@@ -1,0 +1,5 @@
+Date,Narration,Debit,Credit,FITID,Category
+2026-01-02,Salary,,45000.00,example-001,Salary
+2026-01-03,"Food, cafe",240.50,,example-002,Food
+2026-01-03,"Food, cafe",240.50,,example-002,Food
+2026-01-05,Metro ticket,50.00,,example-003,Travel

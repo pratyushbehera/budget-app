@@ -39,6 +39,7 @@ async function run() {
     process.env.JWT_SECRET = randomUUID();
     const app = express();
     app.use(express.json());
+    app.use('/api/v1/imports', require('../server/routes/importRoutes'));
     app.use('/api/v1/accounts', require('../server/routes/accountRoutes'));
     app.use('/api/transactions', require('../server/routes/transactionRoutes'));
     app.use('/api', require('../server/routes/recurringRoutes'));
@@ -147,6 +148,7 @@ async function run() {
     assert.equal((await RecurringInstance.findById(instance.id)).status,'approved');
     console.log('PASS recurring approval charged once');
     await require("./month-report.cjs")({app, alex, riya, a, category, income});
+    await require("./imports.cjs")({alex, riya, bank, category, income, totals});
     if (process.env.CHECK_BROWSER === '1') {
       const user = await User.create({firstName:'Sam',lastName:'Example',
         email:'sam@example.test',password:randomUUID(),isVerified:true});

@@ -1,0 +1,22 @@
+const assert = require('node:assert/strict');
+module.exports = async ({ alex, riya, bank, category, income, totals }) => {
+  const row = {date:'2024-03-14',units:-1050,notes:'Food',reference:'abc',categoryId:category.id};
+  const credit = {...row,units:1025,notes:'Pay',reference:'def',categoryId:income.id};
+  const body = {rows:[row,credit],accountId:bank,confirm:true};
+  const send = (data,status=200) => alex('POST','v1/imports',data,status);
+  await riya('POST','v1/imports',body,404);
+  await send({...body,rows:[row,{...credit,categoryId:category.id}]},400);
+  await send({...body,rows:[{...row,date:'2024-02-30'}]},400);
+  assert.deepEqual((await send({...body,confirm:false,rows:[row,row,credit]})).statuses,['new','duplicate','new']);
+  await totals({Bank:10000,Wallet:-1335});
+  const results = await Promise.all([send(body),send(body)]);
+  assert.equal(results.reduce((n,r)=>n+r.added,0),2);
+  await totals({Bank:9975,Wallet:-1335});
+  assert.equal((await send(body)).added,0);
+  const match={...row,reference:'ghi'};
+  assert.deepEqual((await send({...body,rows:[match],confirm:false})).statuses,['possible']);
+  assert.equal((await send({...body,rows:[match]})).added,0);
+  assert.equal((await send({...body,rows:[{...match,allowMatch:true}]})).added,1);
+  await totals({Bank:8925,Wallet:-1335});
+  console.log('PASS preview isolation, concurrent retries, duplicates and signed postings');
+};

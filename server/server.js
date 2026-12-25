@@ -25,6 +25,7 @@ app.use(compression());
 app.get("/", (req, res) => res.send({ status: "Budget App API running" }));
 
 // Feature routes
+app.use('/api/v1/imports', require('./routes/importRoutes'));
 app.use('/api/v1/accounts', require('./routes/accountRoutes'));
 app.use("/api/auth", authRoutes);
 app.use("/api/transactions", transactionRoutes);

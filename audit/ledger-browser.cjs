@@ -112,5 +112,6 @@ module.exports = async function checkBrowser({ app, server, token, user, friends
     console.log("PASS monthly report and rollover after reload");
     console.log("PASS transfer, goal, reversal and default account");
     console.log("PASS persisted account, personal and shared spending after reload");
+    await require("./import-browser.cjs")({page,click,expectText});
   } finally {await browser.close();}
 };

@@ -1,5 +1,7 @@
 # FinPal
 
+[Import bank statements and review duplicates](audit/IMPORTS.md)
+
 [Responsive app implementation and browser tests](audit/IMPLEMENTATION.md)
 
 [Account and transfer API, migration preview and test guide](audit/PHASE-2.md)
