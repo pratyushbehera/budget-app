@@ -39,9 +39,15 @@ async function run() {
     await Promise.all([Account.init(), Transfer.init(), Transaction.init()]);
     process.env.JWT_SECRET = randomUUID();
     process.env.EMAIL_PROVIDER = 'brevo';
-    const app = require('../server/index');
+    const backend = require('../server/index');
+    const app = process.env.STAGE_WEB === '1' ? serverRequire('express')() : backend;
+    if (app !== backend) app.use((req,res,next) => req.path.startsWith("/api/") ? backend(req,res,next) : next());
     server = app.listen(0, '127.0.0.1');
     await once(server, 'listening');
+    if (process.env.STAGE_WEB === "1") {
+      await require("./staging.cjs")({app,server,dir,express:serverRequire("express")});
+      return;
+    }
     const anon = await fetch(`http://127.0.0.1:${server.address().port}/api/ai/chat`,{method:'POST'});
     assert.equal(anon.status,401);
     assert.match(anon.headers.get('cache-control'),/no-store/);
@@ -64,10 +70,13 @@ async function run() {
     const category = await Category.create({userId:a.id,name:'Food',type:'Expense',group:'Needs'});
     const income = await Category.create({userId:a.id,name:'Pay',type:'Income',group:'Income'});
     const tx = {id:'meal',category:'Food',categoryId:category.id,amount:12.34,date:'2026-01-15'};
+    await riya("DELETE","categories/"+category.id,undefined,404);
+    await alex("POST","categories",{name:" food ",group:"Needs",type:"Expense"},409);
     await riya("POST","transactions",{...tx,accountId:null},400);
     await alex("POST","transactions",{...tx,amount:1.001,accountId:null},400);
     await alex("POST","transactions",{...tx,date:"2025-02-29"},400);
     await alex('POST','transactions',{...tx,id:'old'},201);
+    await alex('DELETE','categories/'+category.id,undefined,409);
     const create = async (client,name,type,openingPaise) =>
       (await client('POST',base,{name,type,openingPaise},201)).account._id;
     const bank = await create(alex,'Bank','bank',10000);

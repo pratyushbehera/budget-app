@@ -7,7 +7,6 @@ import { streamChatResponse } from "../services/chatApi";
 import { useDashboard } from "../services/dashboardApi";
 import Button from "@/shared/system/Button";
 import Input from "@/shared/system/FormField/Input";
-import PageHeading from "../shared/components/PageHeading";
 
 const PREDEFINED_QUESTIONS = [
   { text: "Where did I overspend?", icon: "📉" },
@@ -83,11 +82,12 @@ export default function ChatPage() {
   };
 
   return (
-    <div className="flex flex-col h-full bg-gray-50 dark:bg-gray-950 overflow-hidden">
+    <div className="fp-chat flex flex-col bg-gray-50 dark:bg-gray-950 overflow-hidden">
       {/* Header */}
       <header className="flex items-center justify-between px-6 py-4 border-b border-gray-100 dark:border-gray-800 bg-gray/80 dark:bg-gray-950/80 backdrop-blur-xl sticky top-0 z-10">
         <div className="flex items-center gap-4">
           <Button
+            aria-label="Back"
             onClick={() => navigate(-1)}
             variant="ghost"
             size="icon-sm"
@@ -98,13 +98,13 @@ export default function ChatPage() {
             <div className="w-10 h-10 rounded-xl bg-primary-500 flex items-center justify-center shadow-lg shadow-primary-500/20">
               <Sparkles size={20} className="text-white" />
             </div>
-            <PageHeading title="FinPal AI" />
+            <h1 className="text-xl font-bold">FinPal AI</h1>
           </div>
         </div>
       </header>
 
       {/* Main Chat Area */}
-      <main className="flex-1 overflow-y-auto px-4 md:px-0 py-8 scroll-smooth no-scrollbar">
+      <main ref={scrollRef} className="flex-1 overflow-y-auto px-4 md:px-0 py-8 scroll-smooth no-scrollbar">
         <div className="max-w-3xl mx-auto space-y-8">
           {messages.map((msg, i) => (
             <div
@@ -167,18 +167,20 @@ export default function ChatPage() {
       </main>
 
       {/* Input Area */}
-      <footer className="p-4 sm:p-6 bg-white dark:bg-gray-950 border-t border-gray-100 dark:border-gray-800 sticky bottom-0">
+      <footer className="p-4 sm:p-6 bg-white dark:bg-gray-950 border-t border-gray-100 dark:border-gray-800">
         <div className="max-w-3xl mx-auto relative group">
           <Input
             type="text"
             value={input}
             onChange={(e) => setInput(e.target.value)}
             onKeyDown={(e) => e.key === "Enter" && handleSend()}
+            className="pr-16"
             placeholder="Ask anything about your budget..."
           />
           <Button
             size="icon-md"
             leftIcon={<Send size={20} />}
+            aria-label="Send"
             onClick={handleSend}
             disabled={!input.trim() || isStreaming}
             className="absolute right-0 top-0 h-[52px]"

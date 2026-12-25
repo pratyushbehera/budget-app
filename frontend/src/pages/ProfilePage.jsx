@@ -80,7 +80,7 @@ function DeveloperSettings() {
   };
 
   return (
-    <div className="bg-white/80 dark:bg-gray-950/60 backdrop-blur-2xl rounded-[2.5rem] mt-8 p-10 border border-gray-100 dark:border-gray-800 shadow-2xl shadow-gray-200/50 dark:shadow-none animate-slide-in-bottom">
+    <div className="bg-white/80 dark:bg-gray-950/60 backdrop-blur-2xl rounded-[2.5rem] mt-8 p-5 sm:p-10 border border-gray-100 dark:border-gray-800 shadow-2xl shadow-gray-200/50 dark:shadow-none animate-slide-in-bottom">
       <div className="flex flex-col md:flex-row md:items-center gap-6 mb-10">
         <div className="w-16 h-16 bg-primary-500 rounded-2xl flex items-center justify-center shadow-lg shadow-primary-500/20 rotate-3">
           <Terminal size={32} className="text-white" />
@@ -267,6 +267,7 @@ export default function ProfilePage() {
     },
   });
 
+  const [failedAvatar, setFailedAvatar] = useState("");
   const { avatarUrl, loading: avatarLoading } = useGravatar(user?.email, {
     size: 200,
     defaultType: "retro",
@@ -354,31 +355,36 @@ Try it out and share your feedback! 📊
       {/* Page Header */}
       <PageHeading
         title="Settings"
-        subtitle="Manage your digital footprint and preferences"
+        subtitle="Profile and preferences"
       />
 
       {/* Profile Card */}
-      <div className="bg-white/80 dark:bg-gray-950/60 backdrop-blur-2xl rounded-[3rem] p-10 border border-gray-100 dark:border-gray-800 shadow-2xl shadow-gray-200/50 dark:shadow-none animate-slide-in-bottom">
+      <div className="bg-white/80 dark:bg-gray-950/60 backdrop-blur-2xl rounded-[3rem] p-5 sm:p-10 border border-gray-100 dark:border-gray-800 shadow-2xl shadow-gray-200/50 dark:shadow-none animate-slide-in-bottom">
         <div className="flex flex-col md:flex-row items-center gap-10">
           <div className="relative group">
             <div className="absolute inset-0 bg-primary-500 rounded-full blur-2xl opacity-20 group-hover:opacity-40 transition-opacity duration-500"></div>
             {avatarLoading ? (
               <div className="w-40 h-40 bg-gray-100 dark:bg-gray-800 rounded-full animate-pulse border-4 border-white dark:border-gray-900"></div>
+            ) : !avatarUrl || failedAvatar === avatarUrl ? (
+              <span aria-hidden="true" className="relative grid place-items-center w-24 h-24 rounded-full bg-emerald-100 text-emerald-900 font-bold text-3xl">
+                {user?.firstName?.[0]}{user?.lastName?.[0]}
+              </span>
             ) : (
               <img
-                src={avatarUrl || "/default-avatar.png"}
+                onError={() => setFailedAvatar(avatarUrl)}
+                src={avatarUrl}
                 alt={user?.firstName}
                 className="w-40 h-40 rounded-full border-8 border-white dark:border-gray-950 shadow-2xl relative z-10 transition-transform duration-500 group-hover:scale-105"
               />
             )}
           </div>
 
-          <div className="flex-1 text-center md:text-left space-y-2">
+          <div className="min-w-0 max-w-full flex-1 text-center md:text-left space-y-2 [overflow-wrap:anywhere]">
             <Typography variant="h2">
               {user?.firstName} {user?.lastName}
             </Typography>
 
-            <div className="flex items-center justify-center md:justify-start gap-3">
+            <div className="flex flex-wrap items-center justify-center md:justify-start gap-3">
               <Typography variant="body1">{user?.email}</Typography>
               {/* //TODO: Badge */}
               <span className="px-3 py-1 bg-primary-100 dark:bg-primary-900/40 text-primary-600 dark:text-primary-400 rounded-full text-[10px] font-black uppercase tracking-widest">
@@ -398,7 +404,7 @@ Try it out and share your feedback! 📊
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-10">
         {/* Appearance Control */}
-        <div className="bg-white/80 dark:bg-gray-950/60 backdrop-blur-2xl rounded-[2.5rem] p-10 border border-gray-100 dark:border-gray-800 shadow-2xl shadow-gray-200/50 dark:shadow-none animate-slide-in-bottom">
+        <div className="bg-white/80 dark:bg-gray-950/60 backdrop-blur-2xl rounded-[2.5rem] p-5 sm:p-10 border border-gray-100 dark:border-gray-800 shadow-2xl shadow-gray-200/50 dark:shadow-none animate-slide-in-bottom">
           <div className="flex items-center justify-between mb-8">
             <div className="space-y-1">
               <Typography variant="h3">Appearance</Typography>
@@ -414,7 +420,7 @@ Try it out and share your feedback! 📊
         </div>
 
         {/* Invite Friends */}
-        <div className="bg-white/80 dark:bg-gray-950/60 backdrop-blur-2xl rounded-[2.5rem] p-10 border border-gray-100 dark:border-gray-800 shadow-2xl shadow-gray-200/50 dark:shadow-none animate-slide-in-bottom">
+        <div className="bg-white/80 dark:bg-gray-950/60 backdrop-blur-2xl rounded-[2.5rem] p-5 sm:p-10 border border-gray-100 dark:border-gray-800 shadow-2xl shadow-gray-200/50 dark:shadow-none animate-slide-in-bottom">
           <div className="space-y-1 mb-6">
             <Typography variant="h3">Spread the Word</Typography>
             <Typography variant="subtitle1">

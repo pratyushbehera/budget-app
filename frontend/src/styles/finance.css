@@ -226,3 +226,13 @@
 .fp-tools>.relative>.absolute button{padding-inline:8px}
 @media(min-width:650px){.fp-ui .fp-filters{grid-template-columns:minmax(0,2fr) minmax(0,1fr)}}
 @media(min-width:900px){.fp-columns{grid-template-columns:repeat(2,minmax(0,1fr));gap:32px}.fp-ui .plan h2:first-child{margin-top:0}}
+
+/* Keep the chat composer clear of the mobile dock and scroll messages independently. */
+.fp-main .fp-chat {
+  height: calc(100dvh - 216px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+  min-height: 320px;
+  border-radius: 20px;
+}
+@media (min-width: 900px) {
+  .fp-main .fp-chat { height: calc(100dvh - 178px); }
+}

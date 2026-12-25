@@ -1,6 +1,6 @@
 # FinPal
 
-[Phase 7 verification, migration and release checklist](audit/RELEASE.md)
+[Phase 8 verification, migration and release checklist](audit/RELEASE.md)
 
 [Import bank statements and review duplicates](audit/IMPORTS.md)
 

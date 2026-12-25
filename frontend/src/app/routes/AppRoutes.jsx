@@ -23,7 +23,7 @@ const NotFoundPage = lazy(() => import("@pages/NotFoundPage"));
 function ProtectedRoute({ children }) {
   const { isAuthenticated } = useSelector((state) => state.auth);
   const token = localStorage.getItem("auth-token");
-  return isAuthenticated || token ? children : <Navigate to="/" />;
+  return isAuthenticated || token ? children : <Navigate to="/" replace />;
 }
 
 // Public Route component (redirect to dashboard if already authenticated)
@@ -31,7 +31,7 @@ function PublicRoute({ children }) {
   const { isAuthenticated } = useSelector((state) => state.auth);
   const token = localStorage.getItem("auth-token");
 
-  return !isAuthenticated && !token ? children : <Navigate to="/dashboard" />;
+  return !isAuthenticated && !token ? children : <Navigate to="/dashboard" replace />;
 }
 
 function VerificationRoute({ children }) {
@@ -53,7 +53,7 @@ export function AppRoutes() {
     <Suspense fallback={<div>Checking...</div>}>
       <Routes>
         {/* Public routes */}
-        <Route path="/" element={<HomePage />} />
+        <Route path="/" element={<PublicRoute><HomePage /></PublicRoute>} />
 
         <Route
           path="/reset-password/:token"

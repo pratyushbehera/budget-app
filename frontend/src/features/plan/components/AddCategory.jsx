@@ -10,14 +10,14 @@ import Input from "@/shared/system/FormField/Input";
 import Select from "@/shared/system/FormField/Select";
 
 const categorySchema = yup.object().shape({
-  name: yup.string().required("Category Name is required"),
+  name: yup.string().trim().max(80).required("Category Name is required"),
   type: yup.string().required("Type is required"),
   group: yup.string().required("Group is required"),
 });
 
 export const AddCategory = ({ onClose }) => {
   const { addToast } = useToast();
-  const { mutateAsync: addCategory, isPending } = useAddCategory();
+  const { mutate: addCategory, isPending } = useAddCategory();
 
   const {
     register,
@@ -34,7 +34,7 @@ export const AddCategory = ({ onClose }) => {
 
   const onSubmit = async (data) => {
     try {
-      await addCategory(
+      addCategory(
         { category: data },
         {
           onSuccess: () => {
@@ -109,7 +109,7 @@ export const AddCategory = ({ onClose }) => {
           </div>
         </Modal.Body>
         <Modal.Footer>
-          <Button size="sm" variant="secondary" onClick={onClose}>
+          <Button type="button" size="sm" variant="secondary" onClick={onClose}>
             Cancel
           </Button>
           <Button size="sm" type="submit" isLoading={isPending}>

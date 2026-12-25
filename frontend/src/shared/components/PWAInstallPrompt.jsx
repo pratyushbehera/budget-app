@@ -27,7 +27,7 @@ export const PWAInstallPrompt = () => {
     return () => window.removeEventListener("resize", check);
   }, []);
 
-  if (isInstalled || !visible || (!canInstall && !isIOS)) return null;
+  if (!isAuthenticated || isInstalled || !visible || (!canInstall && !isIOS)) return null;
 
   const dismiss = () => {
     dismissPWAPrompt();

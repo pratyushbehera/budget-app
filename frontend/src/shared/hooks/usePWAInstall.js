@@ -31,14 +31,16 @@ export const usePWAInstall = () => {
 
     window.addEventListener("beforeinstallprompt", handler);
 
-    window.addEventListener("appinstalled", () => {
+    const installed = () => {
       setIsInstalled(true);
       deferredPromptRef.current = null;
       setCanInstall(false);
-    });
+    };
+    window.addEventListener("appinstalled", installed);
 
     return () => {
       window.removeEventListener("beforeinstallprompt", handler);
+      window.removeEventListener("appinstalled", installed);
     };
   }, []);
 

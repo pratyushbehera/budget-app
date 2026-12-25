@@ -55,6 +55,8 @@ jobs:
         run: npm run build --prefix frontend
         env:
           VITE_BACKEND_URL: ''
+      - name: Test same-origin sign-in, relaunch and account isolation
+        run: STAGE_WEB=1 node audit/accounts.integration.cjs
       - uses: actions/upload-artifact@v4
         with:
           name: finpal-web-same-origin

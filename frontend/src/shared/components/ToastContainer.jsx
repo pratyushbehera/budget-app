@@ -39,7 +39,7 @@ export function ToastContainer() {
   };
 
   return (
-    <div className="fixed top-4 right-4 z-50 max-w-sm flex flex-col gap-3">
+    <div role="status" className="fixed top-4 right-4 z-50 max-w-[min(24rem,calc(100vw-2rem))] flex flex-col gap-3 pointer-events-none [&_button]:pointer-events-auto">
       <AnimatePresence initial={false}>
         {toasts.map((toast) => {
           const { gradient, Icon, text } = getStyles(toast.type);

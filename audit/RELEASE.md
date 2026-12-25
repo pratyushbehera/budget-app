@@ -1,6 +1,6 @@
 # FinPal release checklist
 
-Phase 7 is a workspace release candidate. No hosted deployment or production data migration has run. SMS remains deferred.
+Phase 8 is a workspace release candidate. No hosted deployment or production data migration has run. SMS remains deferred.
 
 ## Reproduce the checks
 
@@ -36,3 +36,22 @@ Pause writes and scheduled jobs. Preserve a copy of post-release changes. Restor
 ## Review boundaries
 
 The release checks cover key authenticated routes and ledger invariants. No third-party email, AI, cloud hosting or production scheduler calls are tested. This is a code review and regression suite, not an independent security certification. Bank imports support INR CSV, TSV, OFX and QFX. See [import limitations](IMPORTS.md).
+
+## Phase 8 local staging
+
+The same-origin build can run through the actual login and account-switching flows with STAGE_WEB. Build with an empty VITE_BACKEND_URL and use the prerequisites above. Run this from the repository root.
+
+```sh
+STAGE_WEB=1 MONGOD=/path/to/mongod CHROMIUM=/path/to/chromium node audit/accounts.integration.cjs
+```
+
+Add INSTALL_PWA=1 to test installation with Chromium supporting the DevTools PWA domain. Add CAPTURE pointing to an existing output directory for screenshots. The script creates a temporary database and browser profile, serves the compiled files at the root and routes /api requests to the exported Express app. It signs in two synthetic users, checks category operations, balance masking, private profile fields, logout, relaunch and mobile route widths. The optional install check sets the Chromium launch preference to standalone, verifies the actual display mode, reloads offline, reconnects and uninstalls the temporary app. The hosted workflow runs the same-origin checks without the optional desktop installation.
+
+Local verification used Chromium 156, a 390 × 844 touch viewport and a 1366 × 900 desktop viewport. The install check ran in desktop Chromium. The mobile layout checks emulate a phone. The new-install check does not exercise an upgrade from a live version. No hosted environment, real mailbox, external AI or financial account was used.
+
+### Remaining device and hosting checks
+
+- On physical iOS Safari and Android Chrome, install from HTTPS and relaunch while signed in. Confirm the dashboard opens and the install prompt stays hidden.
+- Check safe areas, keyboard clearance for split inputs and chat, scrolling to the last row, and navigation after rotation. Test logout and a different account on each device.
+- Test a service worker update from the previous build and an offline launch. Confirm that retry restores the signed-in view once connectivity returns.
+- Verify hosted routing and the deployment-specific backend URL, sign-up and reset email delivery, scheduled jobs and backup restoration in an isolated staging environment before production rollout.
