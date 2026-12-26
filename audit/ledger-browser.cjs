@@ -167,7 +167,7 @@ module.exports = async function checkBrowser({ app, server, token, user, friends
     await page.locator("#amount").fill("199");
     await page.getByLabel("Note",{exact:true}).fill("Music plan");
     await page.locator("summary").filter({hasText:"Date, group and repeat"}).click();
-    await page.getByLabel("Repeat",{exact:true}).selectOption("monthly");
+    await page.getByRole("combobox",{name:"Repeat",exact:true}).selectOption("monthly");
     await page.getByLabel("Subscription",{exact:true}).check();
     await click("Save recurring rule");
     const bills = page.getByRole("button",{name:/Bills & subscriptions/});
@@ -176,10 +176,12 @@ module.exports = async function checkBrowser({ app, server, token, user, friends
     await schedule.getByText("Music plan",{exact:true}).waitFor();
     const subscription = schedule.getByRole("checkbox");
     assert.ok(await subscription.isChecked());
-    await subscription.uncheck();
+    await subscription.click();
     await schedule.getByText(/₹0 in subscriptions/).waitFor();
-    await subscription.check();
+    assert.equal(await subscription.isChecked(),false);
+    await subscription.click();
     await schedule.getByText(/₹199 in subscriptions/).waitFor();
+    assert.equal(await subscription.isChecked(),true);
     await schedule.getByRole("button",{name:/^subscriptions$/i}).click();
     assert.equal(await schedule.evaluate(el=>el.scrollWidth<=el.clientWidth),true);
     if(process.env.CAPTURE) await page.screenshot({path:process.env.CAPTURE+"/BillForecast.png",animations:"disabled"});
