@@ -14,6 +14,16 @@ module.exports = async ({server,alex,riya,a,category}) => {
   for (const job of ['daily','recurring']) {
     await assert.rejects(trigger(job,{...env,CRON_SECRET:'wrong'},local),/401/);
   }
+  const overdue = await RecurringRule.create({userId:a.id,title:'Catch up',amount:5,categoryId:category.id,
+    type:'expense',frequency:'weekly',startDate:'2023-01-01',nextRunAt:'2023-01-01'});
+  await RecurringInstance.create({recurringRuleId:overdue.id,userId:a.id,dueDate:'2023-01-01',amount:5});
+  const batch = await runRecurringCron(new Date('2023-04-01T00:00:00Z'));
+  assert.equal(batch.advanced,12);
+  assert.equal(batch.created,11);
+  assert.equal(batch.backlog,1);
+  assert.equal((await runRecurringCron(new Date('2023-04-01T00:00:00Z'))).advanced,1);
+  assert.equal(await RecurringInstance.countDocuments({recurringRuleId:overdue.id}),13);
+  await alex('POST','recurring-rules/'+overdue.id+'/stop',{});
   const today = indiaDay();
   const startDate = indiaDay(new Date(Date.now()+86400000));
   const rule = await alex('POST','recurring-rules',{title:'Stream',amount:9.99,categoryId:category.id,

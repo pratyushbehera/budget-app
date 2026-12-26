@@ -16,14 +16,15 @@ export function Bills({ month, userId }) {
   const items = data?.items || [];
   const plans = items.filter(row => row.subscription);
   const rows = subscriptions ? plans : items;
-  const next = items.find(row => row.dueDate >= data.today);
+  const next = items[0];
 
   return <div className="fp-ui">
     <button className="panel row w-full text-left" onClick={() => setOpen(true)} aria-haspopup="dialog">
       <CalendarDays />
       <span className="flex-1 min-w-0 mx-3"><b>Bills &amp; subscriptions</b>
         <small>{isLoading ? "Checking schedule…" : error ? "Schedule unavailable" :
-          next ? `Next due · ${dateLabel(next.dueDate)}` : items.length ? "Past due" : "No bills due"}</small>
+          !next ? "No bills due" : next.dueDate < data.today ? `Overdue · ${dateLabel(next.dueDate)}` :
+            `Next due · ${dateLabel(next.dueDate)}`}</small>
       </span>
       {data && <b>{total(items)}</b>}<ChevronRight />
     </button>
@@ -33,7 +34,7 @@ export function Bills({ month, userId }) {
           <div className="panel grid gap-2">
             <small>{format(parseISO(month), "MMMM yyyy")} · Still to pay</small>
             <strong>{total(items)}</strong>
-            <small>{total(plans)} in subscriptions · {items.length} scheduled payments</small>
+            <small>{total(plans)} in subscriptions · {items.length} scheduled {items.length === 1 ? "payment" : "payments"}</small>
           </div>
           <div className="fp-switch">
             <button aria-pressed={!subscriptions} onClick={() => filter(false)}>All bills</button>
@@ -53,7 +54,7 @@ export function Bills({ month, userId }) {
             </label>
           </div>)}
           {update.error && <p role="alert">{update.error.message}</p>}
-          <small>Forecast for active expenses, excluding approved and skipped payments. Approve due payments on Home. In-app reminders run the day before and on the due date when scheduling is enabled.</small>
+          <small>Approve due payments on Home. Approved and skipped bills leave this forecast. When enabled, reminders arrive the day before and on the due date.</small>
         </>}
       </div>
     </Sheet>}
