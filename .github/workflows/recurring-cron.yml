@@ -1,17 +1,24 @@
 name: Recurring Cron
-
 on:
   schedule:
-    - cron: "30 21 * * *" # 03:00 in India
-  workflow_dispatch: # manual trigger (VERY useful)
-
+    - cron: "30 21 * * *"
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: finpal-recurring
+  cancel-in-progress: false
 jobs:
-  run-cron:
+  trigger:
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-
+    timeout-minutes: 4
     steps:
-      - name: Trigger recurring cron
-        run: |
-          curl --fail-with-body -X POST "${{ secrets.BACKEND_URL }}/api/recurring-cron-run" \
-            -H "x-cron-secret: ${{ secrets.CRON_SECRET }}" \
-            -H "Content-Type: application/json"
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - name: Run recurring job and verify completion
+        env:
+          BACKEND_URL: ${{ secrets.BACKEND_URL }}
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+        run: node audit/trigger-job.cjs recurring

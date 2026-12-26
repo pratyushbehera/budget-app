@@ -1,17 +1,24 @@
 name: Daily Reminder Cron
-
 on:
   schedule:
-    # Runs at 20:00 UTC every day
-    - cron: '0 20 * * *' # Runs at 20:00 UTC (1:30 AM IST) - Refreshed
+    - cron: "17 14 * * *"
   workflow_dispatch:
-
+permissions:
+  contents: read
+concurrency:
+  group: finpal-daily
+  cancel-in-progress: false
 jobs:
-  daily-reminder:
+  trigger:
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
+    timeout-minutes: 4
     steps:
-      - name: Call Daily Reminder API
-        run: |
-          curl --fail-with-body -X POST "${{ secrets.BACKEND_URL }}/api/notifications/cron/daily-reminder" \
-          -H "Content-Type: application/json" \
-          -H "x-cron-secret: ${{ secrets.CRON_SECRET }}"
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - name: Run daily job and verify completion
+        env:
+          BACKEND_URL: ${{ secrets.BACKEND_URL }}
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+        run: node audit/trigger-job.cjs daily
