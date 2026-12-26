@@ -38,6 +38,12 @@ module.exports = async ({app,server,dir,express}) => {
       await document.fonts.ready;
       await Promise.allSettled(document.getAnimations().filter(a=>a.effect.getTiming().iterations===1).map(a=>a.finished));
     });
+    const sheet = page.locator('dialog.fp-sheet[open]');
+    if (await sheet.count()) {
+      assert.ok(await sheet.evaluate(el => el.scrollWidth <= el.clientWidth &&
+        [...el.querySelectorAll('.fp-field input, .fp-field textarea')].every(input =>
+          Math.abs(input.clientWidth - input.parentElement.clientWidth) <= 3)), name+' field alignment or overflow');
+    }
     if (process.env.CAPTURE) await page.screenshot({path:path.join(process.env.CAPTURE,name+'.png')});
   }
   async function login(user,mobile) {
@@ -85,6 +91,7 @@ module.exports = async ({app,server,dir,express}) => {
       }
       assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true,route+' overflow');
     }
+    await page.setViewportSize({width:320,height:640});
     await button('Add category').click();
     await page.getByPlaceholder('Category Name (e.g., Groceries)').fill('Travel');
     await capture('NewCategory');
@@ -111,8 +118,10 @@ module.exports = async ({app,server,dir,express}) => {
     await page.getByLabel('To',{exact:true}).fill('2026-01-10');
     assert.ok(await button('Apply period').isDisabled());
     await page.getByLabel('To',{exact:true}).fill('2026-01-25');
+    await capture('CustomPeriod');
     await button('Apply period').click();
     await text('20 Jan 26 – 25 Jan 26').waitFor();
+    await page.setViewportSize({width:390,height:844});
     await page.goto(origin+'/plan');
     await button('Edit plan').click();
     await page.getByLabel('Food',{exact:true}).fill('7300');

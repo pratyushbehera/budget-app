@@ -248,7 +248,7 @@
 .fp-ui .fp-sheet .fp-stack { margin-top:14px; }
 .fp-ui .fp-stack [role=alert] { color:#fc8787; }
 .light .fp-stack [role=alert] { color:#a02c35; }
-.fp-ui label.fp-field { display:grid; gap:8px; color:var(--muted); font-size:13px; font-weight:550; }
+.fp-ui label.fp-field { display:grid; grid-template-columns:minmax(0,1fr); min-width:0; justify-content:stretch; gap:8px; color:var(--muted); font-size:13px; font-weight:550; }
 .fp-ui .fp-field input,.fp-ui .fp-field textarea,.fp-ui .fp-stack input[type=date],.fp-ui .fp-budget-line input {
   padding:12px; background:var(--bg); color:var(--text); border:1px solid var(--line);
   border-radius:14px; font-size:16px; min-width:0; min-height:48px;

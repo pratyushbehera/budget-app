@@ -34,8 +34,8 @@ function PeriodSheet({ current, close }) {
         {["month", "year", "range"].map(key => <button key={key} aria-pressed={mode === key} onClick={() => setMode(key)}>{key}</button>)}
       </div>
       {range ? <>
-        <label>From<input type="date" value={start} onChange={e => setStart(e.target.value)} /></label>
-        <label>To<input type="date" min={start} value={end} onChange={e => setEnd(e.target.value)} /></label>
+        <label className="fp-field">From<input type="date" value={start} onChange={e => setStart(e.target.value)} /></label>
+        <label className="fp-field">To<input type="date" min={start} value={end} onChange={e => setEnd(e.target.value)} /></label>
         {!valid && <p role="alert">Choose an end date on or after the start date.</p>}
       </> : <>
         <div className="fp-year">
