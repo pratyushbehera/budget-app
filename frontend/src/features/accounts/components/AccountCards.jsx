@@ -4,6 +4,7 @@ import { useAccounts, useAccountAction } from "../../../services/accountApi";
 import { Sheet } from "../../../shared/components/Sheet";
 import { formatCurrency } from "../../../shared/utils/formatCurrency";
 import { goalPlan } from "../goal.mjs";
+import { Reconciliation } from "./Reconciliation";
 import { Transfers } from "./Transfers";
 
 function Guidance({ plan }) {
@@ -61,9 +62,11 @@ function AccountForm({ account, save, pending, hidden }) {
 
 export function AccountCards({ format, hidden }) {
   const { data: accounts = [], isLoading, error, refetch } = useAccounts();
+  const [reconciling, reconcile] = useState(false);
   const [sheet, setSheet] = useState(null);
   const action = useAccountAction();
   function close() {
+    reconcile(false);
     setSheet(null);
     action.reset();
   }
@@ -87,6 +90,7 @@ export function AccountCards({ format, hidden }) {
       {sheet === "transfer" ? <Transfers accounts={accounts} format={format} save={save} pending={action.isPending} /> : <>
         {account && <>
           <p>{format(account.balancePaise / 100)} · Opening balance {format(account.openingPaise / 100)}</p>
+          {!hidden && <button className="row" disabled={action.isPending} onClick={() => reconcile(true)}>Reconcile balance</button>}
           {account.isDefault ? <p>Default account</p> :
             <button className="row" disabled={action.isPending} onClick={() => save({ path: `/${account._id}/default` })}>Make default</button>}
         </>}
@@ -94,6 +98,14 @@ export function AccountCards({ format, hidden }) {
       </>}
       {action.error && <p role="alert">{action.error.message}</p>}
     </Sheet>}
+    {account && reconciling && !hidden && <Reconciliation account={account} close={() => reconcile(false)}
+      done={close} refresh={async () => {
+        const result = await refetch();
+        if (!result.isError) {
+          setSheet(result.data.find(item => item._id === account._id));
+          reconcile(false);
+        }
+      }} />}
   </>;
 }
 

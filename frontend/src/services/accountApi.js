@@ -19,7 +19,7 @@ export function useAccountAction() {
   return useMutation({
     retry: false,
     mutationFn: ({ path = "", body, method = "put" }) => api[method](base + path, body),
-    onSuccess: () => Promise.all(["accounts", "transfers"].map(key =>
+    onSuccess: () => Promise.all(["accounts", "transfers", "adjustments"].map(key =>
       cache.invalidateQueries({ queryKey: [key] }),
     )),
   });
@@ -33,5 +33,16 @@ export function useTransfers() {
     initialPageParam: "",
     queryFn: ({ pageParam }) => api.get(`${base}/transfers${pageParam ? `?before=${pageParam}` : ""}`),
     getNextPageParam: ({ transfers }) => transfers.length === 50 ? transfers.at(-1)._id : undefined,
+  });
+}
+
+export function useAdjustments(accountId, enabled) {
+  const userId = useSelector(s => s.auth.user?._id);
+  return useInfiniteQuery({
+    queryKey: ["adjustments", userId, accountId],
+    enabled: !!userId && enabled,
+    initialPageParam: 0,
+    queryFn: ({ pageParam }) => api.get(`${base}/${accountId}/adjustments${pageParam ? `?before=${pageParam}` : ""}`),
+    getNextPageParam: ({ adjustments }) => adjustments.at(-1)?.sequence > 1 ? adjustments.at(-1).sequence : undefined,
   });
 }

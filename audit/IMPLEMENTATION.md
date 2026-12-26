@@ -62,3 +62,13 @@ Open a category row for its history or choose Six-month trend for the total. The
 GET /api/dashboard?month=YYYY-MM adds report.trends, a list of category names with six integer paise amounts from oldest to selected month. The existing rolling query supplies the data. No migration or additional query is required. Deploy the API before the client. Older responses still show previous-month amounts.
 
 Run npm test --prefix server for comparison math. The existing audit/browser-checks.sh suite covers the year boundary, user isolation, missing months, category selection, shared expenses and aggregate totals.
+
+### Phase 12 · Account reconciliation
+
+Home → select an account → Reconcile balance. Enter the current balance in INR, including a minus sign for an overdraft. Matching balances need no correction. Check for missing transactions first. If the difference is real, review the signed adjustment and enter a short reason without sensitive bank details. Record adjustment saves it immediately. Use History to check the time, reason, difference and before/after balances. To correct a mistake, reconcile again with the right amount. Earlier entries stay visible.
+
+This is a present-day balance comparison. It does not match individual bank entries, initiate transfers or change the original opening balance. The full corrected balance counts toward savings goals. Adjustments are independent of transactions and have no effect on spending, income, budget rollover or reports. Later edits to older transactions still change the current balance. Refresh and compare again after importing or editing transactions.
+
+Deploy the API first. No backfill is needed. The new BalanceAdjustment collection requires unique indexes on (userId, requestId) and (userId, accountId, sequence). The account list returns adjustmentVersion, initially zero. POST /api/v1/accounts/:id/adjustments takes recordedPaise, actualPaise, version, reason and requestId. Only the server computes the signed delta. Concurrent adjustments for the same version cannot both succeed. Retries with identical request data return the existing entry. Stale comparisons return HTTP 409. The balance read and insert do not lock unrelated transaction and transfer writes. A simultaneous posting remains additive, so compare again if the refreshed balance differs from the bank.
+
+GET /api/v1/accounts/:id/adjustments returns up to 20 entries newest first. Use the last sequence as the exclusive before cursor. Both endpoints enforce account ownership. Run the existing account integration and browser suites for concurrency, user isolation, arithmetic, savings and report regression tests.

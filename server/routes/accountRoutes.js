@@ -5,6 +5,8 @@ router.get('/', controller.list);
 router.post('/', controller.create);
 router.put('/:id', controller.update);
 router.put('/:id/default', controller.choose);
+router.get('/:id/adjustments', controller.adjustments);
+router.post('/:id/adjustments', controller.reconcile);
 router.get('/transfers', controller.history);
 router.post('/transfers', controller.transfer);
 router.put('/transfers/:id/reverse', controller.reverse);

@@ -48,7 +48,8 @@ async function postingFor(tx, actor, accountId, creating) {
   };
 }
 
-function balances(accounts, postings, transfers) {
+function balances(accounts, postings, transfers, adjustments = []) {
+  const versions = new Map();
   const totals = new Map(accounts.map(a => [String(a._id), BigInt(a.openingPaise)]));
   function apply(id, amount) {
     const key = String(id);
@@ -61,10 +62,15 @@ function balances(accounts, postings, transfers) {
     apply(transfer.from, -BigInt(transfer.amountPaise));
     apply(transfer.to, BigInt(transfer.amountPaise));
   }
+  for (const { accountId, deltaPaise, sequence } of adjustments) {
+    apply(accountId, BigInt(deltaPaise));
+    const key = String(accountId);
+    versions.set(key, Math.max(versions.get(key) || 0, sequence));
+  }
   return accounts.map((account, index) => {
     const balancePaise = Number(totals.get(String(account._id)));
     if (!Number.isSafeInteger(balancePaise)) throw new Error('Balance outside supported range');
-    return { ...account, balancePaise, isDefault: index === 0 };
+    return { ...account, balancePaise, adjustmentVersion: versions.get(String(account._id)) || 0, isDefault: index === 0 };
   });
 }
 

@@ -31,3 +31,12 @@ test('Monthly payments clamp to February and return to the original day', () => 
   assert.equal(addMonths('2025-01-31'), '2025-02-28');
   assert.equal(addWeeks('2025-12-29'), '2026-01-05');
 });
+
+test('adjustments stack with postings, preserve opening balances and track account versions', () => {
+  const accounts = [{_id:'a',openingPaise:100},{_id:'b',openingPaise:0}];
+  const rows = balances(accounts,[{posting:{accountId:'a',deltaPaise:-10}}],[],[
+    {accountId:'a',deltaPaise:12,sequence:2},{accountId:'a',deltaPaise:-25,sequence:1},
+  ]);
+  assert.deepEqual(rows.map(a=>[a.balancePaise,a.adjustmentVersion]),[[77,2],[0,0]]);
+  assert.equal(rows[0].openingPaise,100);
+});

@@ -36,7 +36,7 @@ async function run() {
     }
     process.env.MONGODB_URI = `mongodb://127.0.0.1:${port}/finpal_test`;
     await require("../server/config/db")();
-    await Promise.all([Account.init(), Transfer.init(), Transaction.init()]);
+    await Promise.all([Account.init(), require('../server/models/BalanceAdjustment').init(), Transfer.init(), Transaction.init()]);
     process.env.JWT_SECRET = randomUUID();
     process.env.EMAIL_PROVIDER = 'brevo';
     const backend = require('../server/index');
@@ -99,6 +99,7 @@ async function run() {
       const {accounts} = await alex('GET',base);
       assert.deepEqual(Object.fromEntries(accounts.map(r=>[r.name,r.balancePaise])),expected);
     };
+    await require('./reconcile.cjs')({alex,riya,base,bank,totals});
     await alex('PUT','transactions/old',{notes:'legacy'});
     await totals({Bank:10000,Wallet:0});
     await alex('POST','transactions',tx,201);

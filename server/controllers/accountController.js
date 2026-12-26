@@ -1,17 +1,22 @@
 const { isObjectIdOrHexString: validId } = require('mongoose');
+const Adjustment = require('../models/BalanceAdjustment');
 const Account = require('../models/Account');
 const Transfer = require('../models/Transfer');
 const { Transaction } = require('../models/Budget');
 const { balances, ownedAccounts } = require('../utils/accountLedger');
 
-exports.list = async (req, res) => {
-  const userId = req.user.id;
+async function currentAccounts(userId) {
   const accounts = await ownedAccounts(userId).lean();
-  const [postings, transfers] = await Promise.all([
+  const [postings, transfers, adjustments] = await Promise.all([
     Transaction.find({ 'posting.userId': userId }).select('posting').lean(),
     Transfer.find({ userId, reversedAt: null }).select('from to amountPaise').lean(),
+    Adjustment.find({ userId }).select('accountId deltaPaise sequence').lean(),
   ]);
-  res.json({ accounts: balances(accounts, postings, transfers) });
+  return balances(accounts, postings, transfers, adjustments);
+}
+
+exports.list = async (req, res) => {
+  res.json({ accounts: await currentAccounts(req.user.id) });
 };
 
 exports.create = async (req, res) => {
@@ -92,4 +97,58 @@ exports.update = async (req, res) => {
   );
   if (!account) return res.status(404).json({ message: 'Account unavailable' });
   res.json({ account });
+};
+
+exports.adjustments = async (req, res) => {
+  const userId = req.user.id;
+  const accountId = req.params.id;
+  if (!await Account.exists({ userId, _id: accountId }))
+    return res.status(404).json({ message: 'Account unavailable' });
+  const filter = { userId, accountId };
+  if (req.query.before !== undefined) {
+    const before = Number(req.query.before);
+    if (!Number.isSafeInteger(before) || before < 1)
+      return res.status(400).json({ message: 'Invalid history cursor' });
+    filter.sequence = { $lt: before };
+  }
+  const adjustments = await Adjustment.find(filter).sort({ sequence: -1 }).limit(20)
+    .select('sequence createdAt recordedPaise actualPaise deltaPaise reason').lean();
+  return res.json({ adjustments });
+};
+
+exports.reconcile = async (req, res) => {
+  const userId = req.user.id;
+  const accountId = req.params.id;
+  const { recordedPaise, actualPaise, version, reason, requestId } = req.body || {};
+  if (!validId(accountId) || !Number.isSafeInteger(recordedPaise) || !Number.isSafeInteger(actualPaise) ||
+      !Number.isSafeInteger(actualPaise - recordedPaise) || actualPaise === recordedPaise ||
+      !Number.isSafeInteger(version) || version < 0 || typeof reason !== 'string' ||
+      !reason.trim() || reason.trim().length > 160 || typeof requestId !== 'string' ||
+      !requestId.trim() || requestId.length > 100)
+    return res.status(400).json({ message: 'Enter a different balance and a reason of up to 160 characters.' });
+
+  const conflict = () => res.status(409).json({ message: 'Balance changed. Check the latest balance and try again.' });
+  function replay(entry) {
+    if (!entry || !entry.accountId.equals(accountId) || entry.sequence !== version + 1 ||
+        entry.recordedPaise !== recordedPaise || entry.actualPaise !== actualPaise || entry.reason !== reason.trim())
+      return conflict();
+    return res.json({ adjustment: entry });
+  }
+  await Adjustment.init();
+  const account = (await currentAccounts(userId)).find(item => item._id.equals(accountId));
+  if (!account) return res.status(404).json({ message: 'Account unavailable' });
+  const existing = await Adjustment.findOne({ userId, requestId });
+  if (existing) return replay(existing);
+  if (account.balancePaise !== recordedPaise || account.adjustmentVersion !== version) return conflict();
+
+  try {
+    const adjustment = await Adjustment.create({
+      userId, accountId, requestId, reason: reason.trim(), sequence: version + 1,
+      recordedPaise, actualPaise, deltaPaise: actualPaise - recordedPaise,
+    });
+    return res.status(201).json({ adjustment });
+  } catch (err) {
+    if (err.code !== 11000) throw err;
+    return replay(await Adjustment.findOne({ userId, requestId }));
+  }
 };
