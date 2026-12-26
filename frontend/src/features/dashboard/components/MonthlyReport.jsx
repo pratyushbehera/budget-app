@@ -1,3 +1,4 @@
+import { SpendingTrends } from "./SpendingTrends";
 import { useRollover } from "../../../services/planApi";
 import { formatCurrency } from "../../../shared/utils/formatCurrency";
 
@@ -37,16 +38,7 @@ export function MonthlyReport({ month, report, overview }) {
           </button> : <p>{base ? "No unused budget to carry over." : "Create an expense plan to use rollover."}</p>}
           {rollover.error && <p role="alert">{rollover.error.message}</p>}
         </section>
-        <section className="panel grid gap-3 p-4 min-w-0">
-          <h2>Spending by category</h2>
-          <small>{current} compared with {previous}</small>
-          {!categories.length && <p>No spending in either month.</p>}
-          {categories.map(row => <div key={row.name} className="grid gap-1 [overflow-wrap:anywhere]">
-            <div className="flex gap-2 justify-between"><strong>{row.name}</strong>{money(row.current)}</div>
-            <progress className="w-full accent-emerald-400" aria-label={row.name} value={row.current} max={spent || 1} />
-            <small>Previous {money(row.previous)} · {change(row.current - row.previous)}</small>
-          </div>)}
-        </section>
+        <SpendingTrends month={month} trends={report.trends} categories={categories} />
       </div>
     </details>
   </div>;

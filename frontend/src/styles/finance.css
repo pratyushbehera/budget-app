@@ -307,3 +307,19 @@
   .fp-ui .fp-welcome h1 { font-size:21px; }
   .fp-ui .fp-actions button { font-size:14px; padding-inline:6px; }
 }
+
+.fp-ui button.fp-comparison {
+  display:grid; gap:4px; grid-template-columns:minmax(0,1fr) auto; text-align:left;
+  padding:12px 0; border-top:1px solid var(--line); border-radius:0; overflow-wrap:anywhere;
+}
+.fp-comparison span { display:flex; flex-wrap:wrap; justify-content:space-between; gap:4px; }
+.fp-comparison small { grid-column:1; }
+.fp-comparison svg { grid-column:2; grid-row:1 / 4; color:var(--mint); }
+.fp-trend-line {
+  display:grid; grid-template-columns:5rem 1fr minmax(4rem,35%); align-items:center;
+  gap:8px; font-size:14px; font-variant-numeric:tabular-nums;
+}
+.fp-trend-line progress { accent-color:var(--mint); width:100%; min-width:0; height:12px; }
+.fp-trend-line b { text-align:right; overflow-wrap:anywhere; }
+.fp-trend-line:last-child b { color:var(--mint); }
+.fp-ui .fp-field select { width:100%; min-width:0; max-width:none; }

@@ -52,3 +52,13 @@ Open an existing account on Home, enable Savings goal, enter the target and opti
 The account's entire balance counts. The remaining amount includes any overdraft. Divide it by calendar months from the device's current month through the deadline month, inclusive, rounding up to a whole paise. For example, ₹100 over three months suggests ₹33.34 per month. The estimate recalculates from the latest balance, including transactions, transfers and reversals. It does not track installments, reserve funds or trigger automatic transfers. Completed goals take precedence over overdue status.
 
 PUT /api/v1/accounts/:id accepts an optional goal.dueMonth in YYYY-MM format. Replacing the goal without dueMonth removes the deadline. Sending goal as null removes the goal without changing the account balance.
+
+### Phase 10 · Category comparisons and spending trends
+
+Open Home → Monthly report in month mode. Choose Last month or 3-month avg. The average uses the three calendar months before the selected month, including zeros, rounded to the nearest paise. Recorded amounts appear even when the selected month is incomplete. A category with no baseline shows “No prior spend” instead of an undefined percentage. Categories are sorted by selected spend, then comparison spend.
+
+Open a category row for its history or choose Six-month trend for the total. The picker includes categories with spending anywhere in the six-month window, even when they have dropped out of both comparison periods. Bars scale to the largest month in the selected series. Income, transfers and settlements are excluded. Group costs use only the signed-in member's share.
+
+GET /api/dashboard?month=YYYY-MM adds report.trends, a list of category names with six integer paise amounts from oldest to selected month. The existing rolling query supplies the data. No migration or additional query is required. Deploy the API before the client. Older responses still show previous-month amounts.
+
+Run npm test --prefix server for comparison math. The existing audit/browser-checks.sh suite covers the year boundary, user isolation, missing months, category selection, shared expenses and aggregate totals.

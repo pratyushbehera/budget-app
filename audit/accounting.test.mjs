@@ -96,3 +96,21 @@ test("monthly guidance includes both endpoint months and rounds up to a paise", 
   assert.deepEqual(plan("2026-11", 11000), { remaining:0 });
   assert.deepEqual(plan(undefined), { remaining:10000 });
 });
+
+import { comparison, difference } from "../frontend/src/features/dashboard/spending.mjs";
+
+test("category comparisons use the prior three months including zeros and exclude the selected month", () => {
+  const rows = [
+    {name:"Food", amounts:[999,100,101,0,0,51]},
+    {name:"Travel", amounts:[0,0,0,300,0,0]},
+  ];
+  assert.deepEqual(comparison(rows,true), [
+    {name:"Food",current:51,prior:34,delta:17},
+    {name:"Travel",current:0,prior:100,delta:-100},
+  ]);
+  assert.deepEqual(comparison(rows,false), [{name:"Food",current:51,prior:0,delta:51}]);
+  assert.equal(difference(51,0),"No prior spend");
+  assert.equal(difference(0,100),"100% lower");
+  assert.equal(difference(51,34),"50% higher");
+  assert.equal(difference(100,100),"No change");
+});

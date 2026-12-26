@@ -9,6 +9,8 @@ module.exports = async function testReports({app, alex, riya, a, category, incom
     id:'report-'+date+'-'+cat.id, date, amount, userId, category:cat.name, categoryId:cat.id,
   });
   await add('2023-01-01',10);
+  await add('2023-07-31',75);
+  await add('2023-08-01',9.99);
   await add('2023-12-31',20.01);
   await add('2023-12-31',500,income);
   await add('2024-01-01',15);
@@ -22,6 +24,9 @@ module.exports = async function testReports({app, alex, riya, a, category, incom
   assert.equal(result.report.available,7999);
   assert.equal(result.report.budget,10000);
   assert.deepEqual(result.report.categories,[{name:'Food',current:1500,previous:2001}]);
+  assert.deepEqual(result.report.trends,[{name:'Food', amounts:[999,0,0,0,2001,1500]}]);
+  assert.equal(single.report,undefined);
+  assert.deepEqual((await riya('GET','dashboard?month=2024-01')).report.trends,[]);
   const path = 'v1/plans/2024-01/rollover';
   const enable = {enabled:true,base:10000};
   await riya('PUT',path,enable,404);

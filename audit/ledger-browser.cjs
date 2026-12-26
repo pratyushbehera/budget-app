@@ -6,7 +6,7 @@ const Category = require("../server/models/Category");
 const Group = require("../server/models/Group");
 
 module.exports = async function checkBrowser({ app, server, token, user, friends }) {
-  await Category.create({name:"Food",type:"Expense",group:"Needs",userId:user.id});
+  const food = await Category.create({name:"Food",type:"Expense",group:"Needs",userId:user.id});
   await Plan.create({userId:user.id,data:{Food:1000}});
   const group = await Group.create({name:"Road trip",createdBy:user.id,
     members:[user,...friends].map(u=>({userId:u.id,email:u.email,status:"accepted"}))});
@@ -99,11 +99,30 @@ module.exports = async function checkBrowser({ app, server, token, user, friends
     await click("Close");
     const report = page.locator("details").filter({hasText:"Monthly report"}).first();
     await report.locator("summary").first().click();
+    const now = new Date();
+    for (const [offset, amount] of [[5,50],[4,35],[3,12],[2,33]]) {
+      const date = new Date(Date.UTC(now.getUTCFullYear(),now.getUTCMonth()-offset,1)).toISOString().slice(0,10);
+      await Transaction.create({userId:user.id,id:"trend-"+offset,date,amount,category:"Food",categoryId:food.id});
+    }
     await click("Carry over ₹1,000");
     await expectText("₹1,946.41");
     await page.reload();
     await expectText("₹1,946.41");
     await report.locator("summary").first().click();
+    await click("3-month avg");
+    await expectText("Compared with ₹15");
+    await expectText("+₹5.25 · 35% higher");
+    await click("View trend for Food");
+    const trend = page.getByRole("dialog",{name:"Spending trend"});
+    assert.ok(await trend.getByRole("combobox").evaluate(el=>el.clientWidth >= el.parentElement.clientWidth-3));
+    assert.deepEqual(await trend.locator("progress").evaluateAll(items=>items.map(el=>el.value)),[5000,3500,1200,3300,0,2025]);
+    if (process.env.CAPTURE) await page.screenshot({path:process.env.CAPTURE+"/FoodTrend.png",animations:"disabled"});
+    await trend.getByRole("combobox").selectOption("Group expense");
+    await trend.getByText("₹33.34",{exact:true}).waitFor();
+    await click("Close");
+    await click("Six-month trend");
+    await trend.getByText("₹53.59",{exact:true}).waitFor();
+    await click("Close");
     assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
     if (process.env.CAPTURE) {
       await page.setViewportSize({width:360,height:1200});

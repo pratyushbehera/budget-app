@@ -132,6 +132,7 @@ exports.getDashboard = async (req, res) => {
     });
 
     const previous = Object.create(null);
+    const history = new Map();
     const monthlySpend = Array(12).fill(0);
     const monthlyIncome = Array(12).fill(0);
 
@@ -156,8 +157,12 @@ exports.getDashboard = async (req, res) => {
       if (idx < 0 || idx > 11) return; // safety guard
 
       if (type === 'Expense') {
+        const name = catMap[categoryId]?.name || t.category || 'Uncategorized';
+        if (month && !qStartDate && idx >= 6 && t.amount > 0) {
+          if (!history.has(name)) history.set(name, Array(6).fill(0));
+          history.get(name)[idx - 6] += Math.round(t.amount * 100);
+        }
         if (idx === 10) {
-          const name = catMap[categoryId]?.name || t.category || 'Uncategorized';
           previous[name] = addMoney(previous[name] || 0, t.amount);
         }
         monthlySpend[idx] = addMoney(monthlySpend[idx], t.amount);
@@ -234,8 +239,10 @@ exports.getDashboard = async (req, res) => {
     // Final response
     res.json({
       month,
-      report: month && !qStartDate ? monthReport(baseBudget(categories, plan),
-        plan?.rolloverBases?.get(month), previous, categorySpend) : undefined,
+      report: month && !qStartDate ? {
+        ...monthReport(baseBudget(categories, plan), plan?.rolloverBases?.get(month), previous, categorySpend),
+        trends: Array.from(history, ([name, amounts]) => ({ name, amounts })),
+      } : undefined,
       overview: {
         totalIncome,
         totalExpense,
