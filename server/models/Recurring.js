@@ -35,6 +35,7 @@ const RecurringRuleSchema = new mongoose.Schema(
     startDate: { type: String, required: true }, // YYYY-MM-DD
     nextRunAt: { type: String, required: true },
 
+    subscription: { type: Boolean, default: false },
     autoApprove: { type: Boolean, default: false },
 
     isActive: { type: Boolean, default: true },

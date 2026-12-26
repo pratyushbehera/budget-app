@@ -26,8 +26,9 @@ export const useApproveRecurring = () => {
       }),
 
     onSuccess: () => {
-      qc.invalidateQueries(["recurring", "pending"]);
-      qc.invalidateQueries(["transactions"]);
+      qc.invalidateQueries({ queryKey: ["recurring"] });
+      qc.invalidateQueries({ queryKey: ["transactions"] });
+      qc.invalidateQueries({ queryKey: ["dashboard"] });
       qc.invalidateQueries({ queryKey: ["accounts"] });
     },
   });
@@ -40,7 +41,7 @@ export const useSkipRecurring = () => {
     mutationFn: (id) => api.post(`/api/recurring-instances/${id}/skip`),
 
     onSuccess: () => {
-      qc.invalidateQueries(["recurring", "pending"]);
+      qc.invalidateQueries({ queryKey: ["recurring"] });
     },
   });
 };
@@ -74,8 +75,7 @@ export const useStopRecurringRule = () => {
     mutationFn: (id) => api.post(`/api/recurring-rules/${id}/stop`),
 
     onSuccess: () => {
-      qc.invalidateQueries(["recurring", "rules"]);
-      qc.invalidateQueries(["recurring", "pending"]);
+      qc.invalidateQueries({ queryKey: ["recurring"] });
     },
   });
 };
@@ -88,8 +88,7 @@ export const useEnableRecurringRule = () => {
     mutationFn: (id) => api.post(`/api/recurring-rules/${id}/enable`),
 
     onSuccess: () => {
-      qc.invalidateQueries(["recurring", "rules"]);
-      qc.invalidateQueries(["recurring", "pending"]);
+      qc.invalidateQueries({ queryKey: ["recurring"] });
     },
   });
 };
@@ -102,8 +101,25 @@ export const useDeleteRecurringRule = () => {
     mutationFn: (id) => api.del(`/api/recurring-rules/${id}`),
 
     onSuccess: () => {
-      qc.invalidateQueries(["recurring", "rules"]);
-      qc.invalidateQueries(["recurring", "pending"]);
+      qc.invalidateQueries({ queryKey: ["recurring"] });
     },
   });
 };
+
+export function useBills(month, userId) {
+  return useQuery({
+    queryKey: ["recurring", "bills", userId, month],
+    queryFn: () => api.get(`/api/v1/bills?month=${month}`),
+    enabled: !!userId,
+    staleTime: 60000,
+    retry: 1,
+  });
+}
+
+export function useClassifyBill() {
+  const cache = useQueryClient();
+  return useMutation({
+    mutationFn: ({ ruleId, subscription }) => api.put(`/api/v1/bills/${ruleId}`, { subscription }),
+    onSuccess: () => cache.invalidateQueries({ queryKey: ["recurring"] }),
+  });
+}

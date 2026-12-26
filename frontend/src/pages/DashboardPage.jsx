@@ -17,7 +17,7 @@ import { Landscape } from "../shared/components/Landscape";
 import { DateRangePicker } from "../shared/components/DateRangePicker";
 import { ActivityRow } from "../features/transactions/components/ActivityRow";
 import { formatCurrency } from "../shared/utils/formatCurrency";
-import { todayISO } from "../shared/utils/formatDate";
+import { Bills } from "../features/recurring/components/Bills";
 import { Sheet } from "../shared/components/Sheet";
 
 const MonthlySpendCard = lazy(() => import("../features/dashboard/components/MonthlySpendChart")
@@ -37,7 +37,8 @@ export default function DashboardPage() {
   const plan = usePlan();
   const { data: accounts = [] } = useAccounts();
   const { data: recurring = [] } = usePendingRecurring();
-  const pending = recurring.filter(r => r.status === "pending" && r.dueDate <= todayISO());
+  const today = new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Kolkata" }).format(new Date());
+  const pending = recurring.filter(r => r.status === "pending" && r.dueDate <= today);
   const invites = groups.filter(g => g.members.some(m => m.email === user?.email && m.status === "pending"));
   const format = n => hidden ? "••••" : formatCurrency(n);
   const budget = dateMode === "month" ? data?.report?.budget ?? categories.filter(c => c.type === "Expense")
@@ -79,6 +80,7 @@ export default function DashboardPage() {
     </div>
     {!hidden && dateMode === "month" && data?.report && <MonthlyReport key={month} month={month} report={data.report} overview={data.overview} />}
     <div className="fp-tools"><DateRangePicker /></div>
+    {!hidden && dateMode === "month" && <Bills key={month} month={month} userId={user?._id} />}
     {!hidden && pending.length > 0 && <PendingRecurringCard items={pending} />}
     {invites.length > 0 && <PendingInviteBanner pendingCount={invites.length} />}
     {!hidden && data?.overview && <details className="fp-more" onToggle={event => setCharts(event.currentTarget.open)}>

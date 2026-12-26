@@ -2,6 +2,7 @@ const mongoose = require('mongoose');
 
 const NotificationSchema = new mongoose.Schema(
   {
+    jobKey: { type: String, unique: true, sparse: true },
     recipient: {
       type: mongoose.Schema.Types.ObjectId,
       ref: 'User',

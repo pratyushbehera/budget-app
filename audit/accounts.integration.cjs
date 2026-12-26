@@ -169,7 +169,7 @@ async function run() {
     assert.equal((await alex('POST',approve,{})).recovered,true);
     await totals({Bank:10000,Wallet:-1335});
     const {runRecurringCron} = require('../server/jobs/recurringCron');
-    await runRecurringCron();
+    await runRecurringCron(new Date(tx.date+'T08:00:00Z'));
     assert.equal((await RecurringRule.findById(rule.id)).nextRunAt,'2026-01-22');
     assert.equal((await RecurringInstance.findById(instance.id)).status,'approved');
     console.log('PASS recurring approval charged once and schedule advanced');
@@ -182,6 +182,7 @@ async function run() {
     await jobs.runWeeklyInsight(new Date("2024-03-14T10:00:00Z"));
     assert.match((await Notification.findOne({recipient:a.id,type:"Insight"})).message,/₹21\.00/);
     console.log("PASS real app export, private API headers and notification accounting");
+    await require('./bills.cjs')({server,alex,riya,a,category});
     if (process.env.CHECK_BROWSER === '1') {
       const user = await User.create({firstName:'Sam',lastName:'Example',
         email:'sam@example.test',password:randomUUID(),isVerified:true});

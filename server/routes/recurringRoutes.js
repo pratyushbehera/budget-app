@@ -33,11 +33,13 @@ router.post('/recurring-rules/:id/enable', protect, enableRecurringRule);
 
 router.delete('/recurring-rules/:id', protect, deleteRecurringRule);
 
-//TODO: Keep it for dev testing
+router.get('/v1/bills', protect, require('../controllers/recurringController').bills);
+router.put('/v1/bills/:id', protect, require('../controllers/recurringController').classifyBill);
+
 router.post('/recurring-cron-run', cronAuth, async (req, res) => {
   const { runRecurringCron } = require('../jobs/recurringCron');
-  await runRecurringCron();
-  res.json({ message: 'Recurring cron executed' });
+  const counts = await runRecurringCron();
+  res.json({ ok:true, job:'recurring', ...counts });
 });
 
 module.exports = router;

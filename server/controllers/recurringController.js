@@ -1,5 +1,7 @@
 const reportError = require('../utils/reportError');
-const { validEntry, ownCategory } = require('../utils/entryValidation');
+const forecast = require('../utils/billForecast');
+const { indiaDay } = require('../utils/recurringDate');
+const { validDate, validEntry, ownCategory } = require('../utils/entryValidation');
 const { postingFor } = require('../utils/accountLedger');
 const { active, splitError } = require('../utils/groupLedger');
 const { RecurringInstance, RecurringRule } = require('../models/Recurring');
@@ -198,6 +200,7 @@ exports.createRecurringRule = async (req, res) => {
       categoryId: groupId ? undefined : categoryId,
       frequency,
       interval: 1,
+      subscription: req.body.subscription === true && (!!groupId || personal.type === 'Expense'),
       startDate,
       nextRunAt: startDate,
       groupId: groupId || null,
@@ -271,7 +274,7 @@ exports.enableRecurringRule = async (req, res) => {
       return res.status(400).json({ message: 'Rule already active' });
     }
 
-    const today = new Date().toISOString().split('T')[0];
+    const today = indiaDay();
 
     rule.isActive = true;
     rule.nextRunAt = today; // 🔑 reset schedule
@@ -326,4 +329,26 @@ exports.deleteRecurringRule = async (req, res) => {
     reportError('Delete recurring rule error:', err);
     res.status(500).json({ message: err.message });
   }
+};
+
+exports.bills = async (req, res) => {
+  const { month } = req.query;
+  if (typeof month !== 'string' || !validDate(`${month}-01`))
+    return res.status(400).json({ message:'Choose a valid month' });
+  const userId = req.user.id;
+  const start = `${month}-01`, end = `${month}-31`;
+  const [rules, instances] = await Promise.all([
+    RecurringRule.find({ userId, type:'expense', isActive:true }).lean(),
+    RecurringInstance.find({ userId, dueDate:{ $gte:start, $lte:end } }).lean(),
+  ]);
+  res.json({ today:indiaDay(), items:forecast(rules, instances, start, end) });
+};
+
+exports.classifyBill = async (req, res) => {
+  if (typeof req.body?.subscription !== 'boolean' || !require('mongoose').isObjectIdOrHexString(req.params.id))
+    return res.status(400).json({ message:'Invalid subscription choice' });
+  const result = await RecurringRule.updateOne({ _id:req.params.id, userId:req.user.id, type:'expense' },
+    { $set:{ subscription:req.body.subscription } });
+  if (!result.matchedCount) return res.status(404).json({ message:'Bill unavailable' });
+  res.json({ ok:true });
 };

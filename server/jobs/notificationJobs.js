@@ -3,43 +3,22 @@ const Notification = require('../models/Notification');
 const { personalTransactions } = require('../utils/personalTransactions');
 const Category = require('../models/Category');
 
-/**
- * Daily Reminder:
- * Check if user added any transaction today.
- * If not, create a reminder notification.
- */
+const { indiaDay } = require('../utils/recurringDate');
+const remind = require('./reminder');
+
 exports.runDailyReminder = async (today = new Date()) => {
-  const startOfDay = new Date(today);
-  startOfDay.setUTCHours(0, 0, 0, 0);
-
-  const endOfDay = new Date(today);
-  endOfDay.setUTCHours(23, 59, 59, 999);
-
-  // Find all users
-  const users = await User.find({});
-
-  for (const user of users) {
-    // Check for transactions today
-    const rows = await personalTransactions(user._id, startOfDay.toISOString().slice(0, 10), 1);
-
+  const day = indiaDay(today);
+  let reminders = 0;
+  for await (const user of User.find({}).select('_id').lean().cursor()) {
+    const rows = await personalTransactions(user._id, day, 1);
     if (!rows.length) {
-      // Check if we already sent a reminder today to avoid duplicates if cron runs twice
-      const alreadyNotified = await Notification.findOne({
-        recipient: user._id,
-        type: 'Reminder',
-        createdAt: { $gte: startOfDay, $lte: endOfDay },
+      reminders += await remind(`daily:${user._id}:${day}`, {
+        recipient:user._id, title:'Daily Reminder 📝',
+        message:'You haven\'t added any transactions today. Keep your budget on track!',
       });
-
-      if (!alreadyNotified) {
-        await Notification.create({
-          recipient: user._id,
-          type: 'Reminder',
-          title: 'Daily Reminder 📝',
-          message: 'You haven\'t added any transactions today. Keep your budget on track!',
-        });
-      }
     }
   }
+  return { reminders };
 };
 
 /**

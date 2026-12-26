@@ -40,3 +40,27 @@ test('adjustments stack with postings, preserve opening balances and track accou
   assert.deepEqual(rows.map(a=>[a.balancePaise,a.adjustmentVersion]),[[77,2],[0,0]]);
   assert.equal(rows[0].openingPaise,100);
 });
+
+test('workflow rejects redirects, error pages, missing credentials and unconfirmed jobs', async () => {
+  const trigger = require('./trigger-job.cjs');
+  const env = {BACKEND_URL:'https://example.test',CRON_SECRET:'dummy'};
+  await assert.rejects(trigger('daily',{},()=>assert.fail()),/Set BACKEND/);
+  await assert.rejects(trigger('daily',{...env,BACKEND_URL:'http://example.test'},()=>assert.fail()),/HTTPS/);
+  for (const status of [302,401,404,500])
+    await assert.rejects(trigger('daily',env,async()=>new Response('',{status})),new RegExp(String(status)));
+  for(const body of ['<html>', '{"ok":true,"job":"recurring"}'])
+    await assert.rejects(trigger('daily',env,async()=>new Response(body)),/confirm/);
+});
+
+test('India calendar, month-end and weekly bill projections respect shares and completed payments', () => {
+  const forecast = require('../server/utils/billForecast');
+  const {indiaDay} = require('../server/utils/recurringDate');
+  assert.equal(indiaDay(new Date('2026-01-31T21:30:00Z')),'2026-02-01');
+  const rule = {_id:'one',userId:'a',title:'Test',amount:50,startDate:'2024-01-31',nextRunAt:'2024-01-31',frequency:'monthly'};
+  assert.equal(forecast([rule],[],'2024-02-01','2024-02-29')[0].dueDate,'2024-02-29');
+  assert.equal(forecast([rule],[],'2025-03-01','2025-03-31')[0].dueDate,'2025-03-31');
+  const weekly = {...rule,frequency:'weekly',groupId:'g',splitDetails:[{userId:'a',shareAmount:12.35}]};
+  const instances = ['approved','skipped','pending'].map((status,i)=>({status,recurringRuleId:'one',dueDate:['2024-02-07','2024-02-14','2024-02-21'][i]}));
+  const rows = forecast([weekly],instances,'2024-02-01','2024-02-29');
+  assert.deepEqual(rows.map(i=>[i.dueDate,i.paise]),[['2024-02-21',1235],['2024-02-28',1235]]);
+});

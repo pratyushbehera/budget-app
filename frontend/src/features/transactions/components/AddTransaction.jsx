@@ -26,6 +26,7 @@ export function AddTransaction({ onClose, groupId: fixedGroup }) {
   const [amount, setAmount] = useState("");
   const [notes, setNotes] = useState("");
   const [date, setDate] = useState(() => format(new Date(), "yyyy-MM-dd"));
+  const [subscription, setSubscription] = useState(false);
   const [frequency, setFrequency] = useState("");
   const [failure, setFailure] = useState("");
   const paidBy = payer || user?._id;
@@ -63,7 +64,7 @@ export function AddTransaction({ onClose, groupId: fixedGroup }) {
       if (frequency) {
         await recurring.mutateAsync({
           ...data, title: data.notes || data.category || "Group expense",
-          type: income ? "income" : "expense", frequency, startDate: date,
+          type: income ? "income" : "expense", frequency, startDate: date, subscription: !income && subscription,
         });
       } else {
         if (paidBy === user._id) data.accountId = accountId === "none" ? null : accountId || null;
@@ -146,6 +147,8 @@ export function AddTransaction({ onClose, groupId: fixedGroup }) {
         <label>Repeat<select value={frequency} onChange={e => setFrequency(e.target.value)}>
           <option value="">Never</option><option value="weekly">Weekly</option><option value="monthly">Monthly</option>
         </select></label>
+        {frequency && !income && <label>Subscription<input type="checkbox" checked={subscription}
+          onChange={e => setSubscription(e.target.checked)} /></label>}
       </details>
       {failure && <p role="alert">{failure}</p>}
       <button className="primary" type="submit" disabled={!ready || busy || accounts.isLoading}>

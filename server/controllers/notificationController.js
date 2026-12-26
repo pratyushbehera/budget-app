@@ -50,8 +50,8 @@ exports.markAllAsRead = async (req, res) => {
 // CRON JOB HANDLERS (Protected by cronAuth)
 exports.triggerDailyReminder = async (req, res) => {
   try {
-    await runDailyReminder();
-    res.json({ message: 'Daily reminder job executed' });
+    const counts = await runDailyReminder();
+    res.json({ ok:true, job:'daily', ...counts });
   } catch (err) {
     reportError('Daily reminder error:', err);
     res.status(500).json({ message: err.message });
