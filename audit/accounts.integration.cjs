@@ -85,7 +85,13 @@ async function run() {
     const edit = {name:"Pocket",type:"wallet",goal:{name:"Trip",targetPaise:50000},openingPaise:999};
     await riya("PUT",base+"/"+wallet,edit,404);
     await alex("PUT",base+"/"+wallet,{...edit,goal:{name:"Trip",targetPaise:0}},400);
+    for (const dueMonth of ["2027-13","2027-00","2027-1",["2027-01"],null])
+      await alex("PUT",base+"/"+wallet,{...edit,goal:{...edit.goal,dueMonth}},400);
+    const dated = {...edit,goal:{...edit.goal,dueMonth:"2027-01"}};
+    await alex("PUT",base+"/"+wallet,dated);
+    assert.equal((await alex("GET",base)).accounts.find(a=>a._id===wallet).goal.dueMonth,"2027-01");
     const saved = (await alex("PUT",base+"/"+wallet,edit)).account;
+    assert.equal(saved.goal.dueMonth,undefined);
     assert.equal(saved.goal.targetPaise,50000);
     assert.equal(saved.openingPaise,0);
     assert.equal((await alex("PUT",base+"/"+wallet,{...edit,name:"Wallet",goal:null})).account.goal,undefined);

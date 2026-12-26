@@ -44,3 +44,11 @@ The plan editor sets a reusable monthly base. Historic base plans were never sto
 Only the selected month changes. Enabling freezes the source base, while edits to the previous month's expenses recalculate the surplus. A later plan edit changes the destination base. Remove rollover and enable again to use an updated source base. Neither a deficit nor an older rollover is passed on.
 
 GET /api/dashboard?month=YYYY-MM includes report amounts in integer paise. PUT /api/v1/plans/:month/rollover takes enabled (boolean) and, when enabling, base (the displayed base in paise). The server verifies the base against the authenticated user's plan and expense categories. The optional rolloverBases map needs no migration. Deploy the server before the frontend. The existing account integration command also runs month-report.cjs.
+
+### Savings deadlines
+
+Open an existing account on Home, enable Savings goal, enter the target and optionally choose a deadline month. Save changes to update the account card. Clear deadline to retain the goal without a schedule. Old goals require no migration. Deploy the account API before the client.
+
+The account's entire balance counts. The remaining amount includes any overdraft. Divide it by calendar months from the device's current month through the deadline month, inclusive, rounding up to a whole paise. For example, ₹100 over three months suggests ₹33.34 per month. The estimate recalculates from the latest balance, including transactions, transfers and reversals. It does not track installments, reserve funds or trigger automatic transfers. Completed goals take precedence over overdue status.
+
+PUT /api/v1/accounts/:id accepts an optional goal.dueMonth in YYYY-MM format. Replacing the goal without dueMonth removes the deadline. Sending goal as null removes the goal without changing the account balance.

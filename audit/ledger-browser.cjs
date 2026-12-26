@@ -59,9 +59,19 @@ module.exports = async function checkBrowser({ app, server, token, user, friends
     await page.getByLabel("Savings goal").check();
     await page.getByLabel("Goal name").fill("Holiday");
     await page.getByLabel("Target").fill("100");
+    const deadline = await page.evaluate(() => {
+      const date = new Date();
+      date.setDate(1);
+      date.setMonth(date.getMonth()+2);
+      return date.getFullYear()+"-"+String(date.getMonth()+1).padStart(2,"0");
+    });
+    await page.getByLabel(/Deadline month/).fill(deadline);
+    await page.getByText(/₹33.34 per month/).waitFor();
+    if(process.env.CAPTURE) await page.screenshot({path:process.env.CAPTURE+"/GoalPlanner.png"});
     await click("Save changes");
     await reserve.getByRole("progressbar", {name:"Holiday"}).waitFor();
     assert.match(await reserve.innerText(), /₹100 to go/i);
+    assert.match(await reserve.innerText(), /₹33.34 per month/i);
     await click("Transfer");
     await page.getByLabel("Amount (₹)").fill("100");
     if(process.env.CAPTURE) await page.screenshot({path:process.env.CAPTURE+"/Transfer.png"});
@@ -79,6 +89,7 @@ module.exports = async function checkBrowser({ app, server, token, user, friends
     await expectText("₹479.75");
     await reserve.getByRole("progressbar", {name:"Holiday"}).waitFor();
     assert.match(await reserve.innerText(), /₹100 to go/i);
+    assert.match(await reserve.innerText(), /₹33.34 per month/i);
     await expectText("₹946.41");
     await reserve.click();
     await click("Make default");

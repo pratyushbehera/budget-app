@@ -82,7 +82,10 @@ exports.update = async (req, res) => {
     if (typeof goal.name !== 'string' || !goal.name.trim() ||
         !Number.isSafeInteger(goal.targetPaise) || goal.targetPaise <= 0)
       return res.status(400).json({ message: 'Enter a goal name and positive target in paise' });
-    update.$set.goal = { name: goal.name, targetPaise: goal.targetPaise };
+    if (goal.dueMonth !== undefined && (typeof goal.dueMonth !== 'string' ||
+        !Account.schema.path('goal.dueMonth').options.match.test(goal.dueMonth)))
+      return res.status(400).json({ message: 'Choose a valid deadline month (YYYY-MM)' });
+    update.$set.goal = { name: goal.name, targetPaise: goal.targetPaise, dueMonth: goal.dueMonth };
   }
   const account = await Account.findOneAndUpdate(
     { userId: req.user.id, _id: req.params.id }, update, { new: true, runValidators: true },

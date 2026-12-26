@@ -83,3 +83,16 @@ test("participant dashboard and history show the same share without settlement c
   assert.equal(result.monthlyTrend.spend[11],33.34);
   assert.equal(result.categorySpend["Group expense"],33.34);
 });
+
+import { goalPlan } from "../frontend/src/features/accounts/goal.mjs";
+
+test("monthly guidance includes both endpoint months and rounds up to a paise", () => {
+  const today = new Date(2026, 11, 31);
+  const plan = (dueMonth, balance = 0) => goalPlan({targetPaise:10000,dueMonth},balance,today);
+  assert.deepEqual(plan("2027-02"), { remaining:10000, months:3, monthly:3334 });
+  assert.deepEqual(plan("2026-12", -500), { remaining:10500, months:1, monthly:10500 });
+  assert.deepEqual(plan("2027-01", 4000), { remaining:6000, months:2, monthly:3000 });
+  assert.deepEqual(plan("2026-11"), { remaining:10000, overdue:true });
+  assert.deepEqual(plan("2026-11", 11000), { remaining:0 });
+  assert.deepEqual(plan(undefined), { remaining:10000 });
+});

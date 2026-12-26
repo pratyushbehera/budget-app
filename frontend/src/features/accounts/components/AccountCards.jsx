@@ -2,9 +2,22 @@ import { useState } from "react";
 import { Landmark, Plus, Wallet } from "lucide-react";
 import { useAccounts, useAccountAction } from "../../../services/accountApi";
 import { Sheet } from "../../../shared/components/Sheet";
+import { formatCurrency } from "../../../shared/utils/formatCurrency";
+import { goalPlan } from "../goal.mjs";
 import { Transfers } from "./Transfers";
 
-function AccountForm({ account, save, pending }) {
+function Guidance({ plan }) {
+  if (!plan.remaining) return <>Goal reached</>;
+  if (plan.overdue) return <>Deadline passed · Choose a new month</>;
+  if (!plan.months) return null;
+  return <>{formatCurrency(plan.monthly / 100)} {plan.months === 1 ? "this month" : `per month · ${plan.months} months`}</>;
+}
+
+function AccountForm({ account, save, pending, hidden }) {
+  const [target, setTarget] = useState(account?.goal ? String(account.goal.targetPaise / 100) : "");
+  const [dueMonth, setDueMonth] = useState(account?.goal?.dueMonth ?? "");
+  const targetPaise = Math.round(Number(target) * 100);
+  const validMonth = /^[1-9]\d{3}-(0[1-9]|1[0-2])$/.test(dueMonth);
   const [saving, setSaving] = useState(!!account?.goal);
   function submit(event) {
     event.preventDefault();
@@ -15,7 +28,7 @@ function AccountForm({ account, save, pending }) {
       return save({ method: "post", body });
     }
     body.goal = saving ? {
-      name: form.get("goal").trim(), targetPaise: Math.round(Number(form.get("target")) * 100),
+      name: form.get("goal").trim(), targetPaise, dueMonth: dueMonth || undefined,
     } : null;
     save({ path: `/${account._id}`, body });
   }
@@ -29,7 +42,16 @@ function AccountForm({ account, save, pending }) {
       <label>Savings goal<input type="checkbox" checked={saving} onChange={e => setSaving(e.target.checked)} /></label>
       {saving ? <>
         <input className="note" aria-label="Goal name" placeholder="Goal name" name="goal" defaultValue={account.goal?.name} required maxLength={80} pattern=".*\S.*" />
-        <label>Target (₹)<input className="note" type="number" name="target" min="0.01" step="0.01" required defaultValue={account.goal ? account.goal.targetPaise / 100 : ""} /></label>
+        <label>Target (₹)<input className="note" type="number" name="target" min="0.01" step="0.01" required value={target} onChange={e => setTarget(e.target.value)} /></label>
+        <label className="fp-field">Deadline month (optional)
+          <input type="month" value={dueMonth} placeholder="YYYY-MM" max="9999-12" min="1000-01"
+            pattern="[1-9][0-9]{3}-(0[1-9]|1[0-2])" onChange={e => setDueMonth(e.target.value)} />
+        </label>
+        {dueMonth && <button className="row" type="button" onClick={() => setDueMonth("")}>Clear deadline</button>}
+        {validMonth && targetPaise > 0 && !hidden && <div className="panel" aria-live="polite">
+          <strong><Guidance plan={goalPlan({ targetPaise, dueMonth }, account.balancePaise)} /></strong>
+          <p>Includes this month through the end of the deadline month. No automatic transfers.</p>
+        </div>}
         <p>The full account balance counts toward this goal. Spending reduces progress.</p>
       </> : account.goal && <p>Saving will remove this goal and keep your balance.</p>}
     </>}
@@ -68,7 +90,7 @@ export function AccountCards({ format, hidden }) {
           {account.isDefault ? <p>Default account</p> :
             <button className="row" disabled={action.isPending} onClick={() => save({ path: `/${account._id}/default` })}>Make default</button>}
         </>}
-        <AccountForm account={account} save={save} pending={action.isPending} />
+        <AccountForm hidden={hidden} account={account} save={save} pending={action.isPending} />
       </>}
       {action.error && <p role="alert">{action.error.message}</p>}
     </Sheet>}
@@ -76,12 +98,15 @@ export function AccountCards({ format, hidden }) {
 }
 
 function Goal({ account: { goal, balancePaise }, hidden, format }) {
+  const plan = goalPlan(goal, balancePaise);
   const saved = Math.max(0, balancePaise);
   return <small className="grid gap-1">
     {goal.name}
     {!hidden && <>
       <progress className="w-full max-w-full accent-emerald-400" aria-label={goal.name} max={goal.targetPaise} value={Math.min(saved, goal.targetPaise)} />
-      {saved >= goal.targetPaise ? "Goal reached" : `${format((goal.targetPaise - balancePaise) / 100)} to go`}
+      {plan.remaining > 0 && `${format(plan.remaining / 100)} to go`}
+      {goal.dueMonth && <small>By {new Date(`${goal.dueMonth}-01T00:00:00`).toLocaleDateString("en-IN", { month: "short", year: "numeric" })}</small>}
+      <Guidance plan={plan} />
     </>}
   </small>;
 }
