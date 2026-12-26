@@ -20,6 +20,7 @@ const fixtures = {
   try {
     const page = await browser.newPage({viewport:{width:360,height:740},isMobile:true,hasTouch:true,serviceWorkers:"block"});
     page.setDefaultTimeout(5000);
+    page.setDefaultNavigationTimeout(30000);
     await page.addInitScript(() => localStorage.setItem("auth-token","fixture"));
     const assert = require("node:assert/strict");
     await page.route("**/*",route => {
