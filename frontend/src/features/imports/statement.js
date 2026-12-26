@@ -1,3 +1,4 @@
+import { validMapping } from "./layout.js";
 import Papa from "papaparse";
 
 const fields = {
@@ -24,7 +25,8 @@ function bankRows(text) {
 
 export function parseStatement(text) {
   let headers, rows;
-  if (/<OFX>/i.test(text)) {
+  const bankFormat = /<OFX>/i.test(text);
+  if (bankFormat) {
     headers = ["Date", "Description", "Amount", "FITID"];
     rows = bankRows(text);
   } else {
@@ -42,7 +44,7 @@ export function parseStatement(text) {
   const currency = keys.indexOf("currency");
   if (currency >= 0 && rows.some(row => row[currency]?.trim().toUpperCase() !== "INR"))
     throw Error("Only INR statements are supported.");
-  return { headers: headers.map((name, column) => ({ name, column })), rows, mapping };
+  return { bankFormat, headers: headers.map((name, column) => ({ name, column })), rows, mapping };
 }
 
 function units(value) {
@@ -53,10 +55,8 @@ function units(value) {
 }
 
 export function mapRows(file, mapping, order, categories) {
-  const columns = Object.values(mapping).filter(i => i >= 0);
   const signed = mapping.amount >= 0;
-  if (new Set(columns).size !== columns.length || mapping.date < 0 ||
-      signed === (mapping.debit >= 0 || mapping.credit >= 0))
+  if (!validMapping(mapping))
     throw Error("Use unique columns for date and either signed amount or debit / credit.");
   return file.rows.map((row, index) => {
     const get = key => row[mapping[key]]?.trim() || "";

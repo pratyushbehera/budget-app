@@ -323,3 +323,7 @@
 .fp-trend-line b { text-align:right; overflow-wrap:anywhere; }
 .fp-trend-line:last-child b { color:var(--mint); }
 .fp-ui .fp-field select { width:100%; min-width:0; max-width:none; }
+
+.fp-ui .fp-import input[type=checkbox] {
+  width:24px; height:24px; min-height:24px; margin:10px; accent-color:var(--mint);
+}

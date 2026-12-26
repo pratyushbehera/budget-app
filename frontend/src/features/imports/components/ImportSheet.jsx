@@ -1,3 +1,4 @@
+import { Bookmark, BookmarkCheck } from "lucide-react";
 import { Sheet } from "../../../shared/components/Sheet";
 import { formatCurrency } from "../../../shared/utils/formatCurrency";
 import { useImport } from "../hooks/useImport";
@@ -5,17 +6,37 @@ import { useImport } from "../hooks/useImport";
 const labels = { date: "Date", notes: "Description", amount: "Signed amount", debit: "Debit",
   credit: "Credit", reference: "Unique bank ID", category: "Category" };
 
+function LayoutSettings({ flow, name }) {
+  const { review, matches, hasSaved, remember, notice, canRemember } = flow;
+  return <>
+    {canRemember && (hasSaved || review) && <div className="panel grid gap-2 min-w-0 [overflow-wrap:anywhere]">
+      <div className="flex items-center gap-2" role="status">
+        {matches ? <BookmarkCheck size={18} /> : <Bookmark size={18} />}
+        <b>{matches ? "Saved layout" : hasSaved ? "Layout changed" : "Reuse these columns?"}</b>
+      </div>
+      <small>{matches ? `Using saved columns and date order for ${name} on this device.` :
+        `Remember column choices and date order for ${name} on this device. No statement rows are stored.`}</small>
+      {review && !matches && <button className="secondary" onClick={() => remember()}>
+        {hasSaved ? "Update layout" : "Save layout"}
+      </button>}
+      {hasSaved && <button className="row" onClick={() => remember(true)}>Forget layout</button>}
+    </div>}
+    {notice && <small role="status">{notice}</small>}
+  </>;
+}
+
 export function ImportSheet({ accounts, categories, onClose }) {
   const flow = useImport(categories);
   const { file, review, selected, result, busy, mapping, accountId } = flow;
   const total = selected.reduce((sum, row) => sum + row.units, 0);
   const name = accounts.find(item => item._id === accountId)?.name;
-  return <Sheet title={result ? "Import complete" : review ? "Review entries" : "Import statement"} onClose={onClose}>
+  const title = result ? "Import complete" : review ? "Review entries" : "Import statement";
+  return <Sheet key={title} title={title} onClose={onClose}>
     {result ? <>
       <h2>{result.added} added to {name}</h2>
       <p>{result.skipped} selected entries skipped as duplicates or new matches. Check Activity for the statement dates.</p>
       <button className="primary" onClick={onClose}>Done</button>
-    </> : <fieldset disabled={busy} className="grid gap-3 min-w-0">
+    </> : <fieldset disabled={busy} className="grid gap-3 min-w-0 fp-import">
       {!accounts.length ? <p>Create an account on Home first.</p> : !review ? <>
         <p>Choose an INR statement · CSV, OFX or QFX · Up to 100 entries.</p>
         <input className="note w-full" type="file" aria-label="Statement file" accept=".csv,.ofx,.qfx,.tsv"
@@ -25,23 +46,27 @@ export function ImportSheet({ accounts, categories, onClose }) {
             <option value="">Choose account</option>
             {accounts.map(a => <option key={a._id} value={a._id}>{a.name}</option>)}
           </select></label>
-          <label>Date order<select value={flow.order} onChange={event => flow.setOrder(event.target.value)}>
-            <option value="DMY">Day first</option><option value="MDY">Month first</option>
-          </select></label>
-          <small>ISO dates are automatic. Use negative amounts for expenses or map separate positive debit and credit columns.</small>
-          {Object.entries(labels).map(([key, label]) => <label key={key}>{label}
-            <select className="max-w-[54%]" value={mapping[key]}
-              onChange={event => flow.setMapping({ ...mapping, [key]: Number(event.target.value) })}>
-              <option value={-1}>Unused</option>
-              {file.headers.map(({ name: header, column }) => <option key={column} value={column}>{column + 1} · {header}</option>)}
-            </select>
-          </label>)}
-          <small>Preview sends mapped entries to FinPal to check for duplicates. Nothing is saved yet.</small>
-          <button className="primary" disabled={!accountId} onClick={flow.preview}>Preview entries</button>
+          {!accountId ? <small>Choose an account to check for saved columns and date order.</small> : <>
+            <LayoutSettings flow={flow} name={name} />
+            <label>Date order<select value={flow.order} onChange={event => flow.setOrder(event.target.value)}>
+              <option value="DMY">Day first</option><option value="MDY">Month first</option>
+            </select></label>
+            <small>ISO dates are automatic. Use negative amounts for expenses or map separate positive debit and credit columns.</small>
+            {Object.entries(labels).map(([key, label]) => <label key={key}>{label}
+              <select className="max-w-[54%]" value={mapping[key]}
+                onChange={event => flow.setMapping({ ...mapping, [key]: Number(event.target.value) })}>
+                <option value={-1}>Unused</option>
+                {file.headers.map(({ name: header, column }) => <option key={column} value={column}>{column + 1} · {header}</option>)}
+              </select>
+            </label>)}
+            <small>Preview sends mapped entries to FinPal to check for duplicates. No transactions are saved until you confirm.</small>
+            <button className="primary" onClick={flow.preview}>Preview entries</button>
+          </>}
         </>}
       </> : <>
         <p>{name} · {selected.length} of {review.length} selected</p>
         <small>Check suggested categories. Exclude transfers and entries already included in your opening balance.</small>
+        <LayoutSettings flow={flow} name={name} />
         <button className="row" onClick={flow.back}>Edit mapping</button>
         {review.map((row, i) => row.error ? <p key={row.entry}>{row.error} Skipped</p> :
           <div key={row.entry} className="split grid gap-2 min-w-0 [overflow-wrap:anywhere]">

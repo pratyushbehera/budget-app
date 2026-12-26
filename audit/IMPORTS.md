@@ -14,6 +14,14 @@ The server checks every date in the batch regardless of the Activity filter. A r
 
 Writes use insert-only upserts with the existing unique transaction ID index. A batch is not an all-or-nothing database transaction. After an interrupted request, preview the same file with the same mapping and account before retrying. Review skips and corrections individually.
 
+## Saved layouts
+
+After selecting an account and checking a CSV or tab-delimited preview, choose **Save layout**. This is optional and separate from confirming transactions. The next time you select that account and the same set of headers, the importer restores the column choices and date order. Reordered columns are matched by name, ignoring case and surrounding spaces. Check the preview before importing. If your bank changes the meaning of a column without changing its name, adjust it manually.
+
+Use **Edit mapping**, preview the changes and choose **Update layout** to replace the settings. **Forget layout** removes them from this browser and keeps the current file's choices intact. Each user and account can have one saved layout per header set. Changing accounts reloads that account's settings or the automatic defaults. New, renamed or removed headers require a fresh mapping. Empty and duplicate column names disable saving. OFX and QFX use standard fields and bypass saved layouts.
+
+Layouts stay in this browser profile across sign-outs. Local storage contains user and account IDs, a digest of the header set, numeric column positions and date order. It does not contain statement rows, header text, filenames, category assignments or selections. Clearing site data erases saved layouts. Saving requires browser storage and Web Crypto on HTTPS or localhost. If either is unavailable, manual import still works.
+
 ## Verification
 
 Install dependencies from both lockfiles. Run npm run test:imports in frontend and npm test in server. Follow the local preview and temporary MongoDB instructions in IMPLEMENTATION.md to run the import API and browser checks. Deploy the server before the frontend. No migration or SMS access is required.

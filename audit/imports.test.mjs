@@ -26,3 +26,30 @@ test("month-first, precision, ambiguous mappings and size limits",()=>{
   assert.throws(()=>read("Date,Balance\n2024-01-01,5"));
   assert.throws(()=>read("Date,Amount\n"+"2024-01-01,5\n".repeat(101)));
 });
+
+import { identifyLayout, layoutKey, serializeLayout, restoreLayout } from "../frontend/src/features/imports/layout.js";
+
+test("layout follows reordered columns and stays scoped to user, account and header set", async () => {
+  const first = parseStatement("When,Store,Out,In\n12/31/2025,Bakery,10,");
+  const layout = await identifyLayout(first.headers);
+  const raw = serializeLayout(layout, {...first.mapping,date:0,notes:1,debit:2,credit:3}, "MDY");
+  const second = parseStatement(" IN ,Out,Store,When\n,10,Bakery,12/31/2025\n15,,Refund,12/30/2025");
+  second.layout = await identifyLayout(second.headers);
+  const key = layoutKey("alice","bank",layout);
+  assert.equal(key,layoutKey("alice","bank",second.layout));
+  assert.notEqual(key,layoutKey("bob","bank",layout));
+  assert.notEqual(key,layoutKey("alice","cash",layout));
+  assert.notEqual(key,layoutKey("alice","bank",await identifyLayout(first.headers.slice(1))));
+  assert.equal(layoutKey(null,"bank",layout),null);
+  assert.doesNotMatch(raw+key,/Bakery|Store|When|2025/);
+  const {mapping,order} = restoreLayout(second,raw);
+  assert.deepEqual(mapRows(second,mapping,order,[]).map(row=>[row.date,row.units]),[["2025-12-31",-1000],["2025-12-30",1500]]);
+  assert.equal(restoreLayout(second,"bad"),null);
+  assert.equal(restoreLayout(second,raw.replace('"date":3','"date":100')),null);
+  assert.equal(restoreLayout(second,raw.replace("MDY","OTHER")),null);
+});
+test("ambiguous layouts cannot be remembered",async()=>{
+  for (const name of ["date"," DATE ",""]) {
+    assert.equal(await identifyLayout([{name:"Date"},{name}]),null);
+  }
+});
