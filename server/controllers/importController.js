@@ -61,12 +61,11 @@ exports.processStatement = async (req, res) => {
   let added = 0;
   if (documents.length) {
     // The unique transaction ID also guards simultaneous retries. Never mutate an existing entry.
-    const operations = documents.map(document => {
+    const operations = await Promise.all(documents.map(async document => {
       const transaction = new Transaction(document);
-      const error = transaction.validateSync();
-      if (error) throw error;
+      await transaction.validate();
       return { updateOne:{ filter:{ id:document.id },update:{ $setOnInsert:transaction.toObject() },upsert:true } };
-    });
+    }));
     const result = await Transaction.bulkWrite(operations, { ordered:false });
     added = result.upsertedCount;
   }

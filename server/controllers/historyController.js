@@ -153,7 +153,7 @@ exports.undo = async (req, res) => {
   const userId = req.user.id;
   const filter = { userId, accountId: req.params.id, _id: req.params.batchId };
   const batch = await HistoryBatch.findOneAndUpdate(
-    { ...filter, undoneAt: null }, { $currentDate: { undoneAt: true } }, { new: true },
+    { ...filter, undoneAt: null }, { $currentDate: { undoneAt: true } }, { returnDocument: 'after' },
   ).lean() || await HistoryBatch.findOne(filter).lean();
   if (!batch) return res.status(404).json({ message: 'Batch unavailable' });
   const { modifiedCount: restored } = await unlinkEntries(batch);
