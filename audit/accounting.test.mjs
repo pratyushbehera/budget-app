@@ -51,7 +51,8 @@ test("legacy settlement clears debt without increasing group spending", () => {
   assert.equal(result.balances.a,0);
   assert.equal(result.balances.b,0);
   assert.equal(result.totalPaid.reduce((sum,m) => sum+m.amount,0),10);
-  assert.equal(ledger(group,[{...meal,amount:9.99}]).needsReview,true);
+  assert.equal(ledger(group,[{...meal,amount:9.99}]).review.length,0);
+  assert.equal(ledger(group,[{...meal,amount:9.98}]).review.length,1);
 });
 
 import budget from "../server/models/Budget.js";

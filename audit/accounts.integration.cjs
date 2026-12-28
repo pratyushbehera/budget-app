@@ -154,6 +154,21 @@ async function run() {
     await totals({Bank:10000,Wallet:-1234});
     console.log('PASS group confirmation, full payment, private account and payer change');
 
+    const invited = await Group.create({name:'Invite',createdBy:a.id,members:[
+      {userId:a.id,email:a.email,status:'accepted'},{userId:b.id,email:b.email,status:'pending'}]});
+    const respond = (client,body,status) => client('POST','groups/invites/accept',body,status);
+    await respond(riya,{groupId:{groupId:invited.id}},400);
+    await respond(alex,{groupId:invited.id,reject:true},404);
+    await respond(riya,{groupId:invited.id,reject:true});
+    assert.equal((await Group.findById(invited.id)).members.length,1);
+    await respond(riya,{groupId:invited.id},404);
+    await Group.updateOne({_id:invited.id},{$push:{members:{email:b.email,status:'pending'}}});
+    await respond(riya,{groupId:invited.id});
+    const joined = (await Group.findById(invited.id)).members[1];
+    assert.deepEqual([joined.status,String(joined.userId)],['accepted',b.id]);
+    await Group.deleteOne({_id:invited.id});
+    console.log('PASS invite acceptance, decline and ownership');
+
     const {RecurringRule,RecurringInstance} = require('../server/models/Recurring');
     const rule = await RecurringRule.create({userId:a.id,title:'Lunch',type:'expense',
       category:'Food',categoryId:category.id,amount:1.01,frequency:'weekly',
