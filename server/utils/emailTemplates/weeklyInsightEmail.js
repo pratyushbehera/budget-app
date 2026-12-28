@@ -50,6 +50,7 @@ const weeklyInsightEmail = ({ firstName, start, end, spend }) => {
   const entries = `${spend.count} ${spend.count === 1 ? 'expense' : 'expenses'}`;
   const largest = `${spend.largest.name}, ${money(spend.largest.paise)} on ${day(spend.largest.date)}`;
   const url = `${appUrl()}/dashboard`;
+  const settings = `${appUrl()}/profile`;
   return {
     subject: `Your week in FinPal: ${money(spend.total)} spent`,
     html: layout({
@@ -67,7 +68,7 @@ const weeklyInsightEmail = ({ firstName, start, end, spend }) => {
         `<div style="height:12px;"></div>${note(`${entries} recorded. The largest was ${escapeHtml(largest)}.`)}`,
         button('Open dashboard', url),
       ].join('\n'),
-      footer: 'You get this email once a week because you have a FinPal account. Group expenses count your share only. This is informational only, not financial advice.',
+      footer: `Group expenses count your share only. This is informational only, not financial advice.<br />Don’t want this email? <a class="fp-mint" href="${escapeHtml(settings)}" style="color:#076647;">Turn it off in Settings</a>.`,
     }),
     text: [
       `Hi ${name},`,
@@ -76,6 +77,7 @@ const weeklyInsightEmail = ({ firstName, start, end, spend }) => {
       `${entries} recorded. The largest was ${largest}.`,
       `Open your dashboard: ${url}`,
       'Group expenses count your share only. This is informational only, not financial advice.',
+      `Don’t want this email? Turn it off in Settings: ${settings}`,
     ].join('\n\n'),
   };
 };

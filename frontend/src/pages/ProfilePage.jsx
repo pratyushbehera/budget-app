@@ -2,9 +2,9 @@ import { useState, useEffect } from "react";
 import { useForm } from "react-hook-form";
 import { yupResolver } from "@hookform/resolvers/yup";
 import * as yup from "yup";
-import { useUpdateProfile, useDeveloperKeys, useGenerateDeveloperKey, useRevokeDeveloperKey } from "../services/authApi";
+import { useUpdateProfile, useSwitchWeeklyEmail, useDeveloperKeys, useGenerateDeveloperKey, useRevokeDeveloperKey } from "../services/authApi";
 import { useToast } from "../contexts/ToastContext";
-import { Pencil, Terminal, Copy, Share2, Moon, Sun, BadgeCheck } from "lucide-react";
+import { Pencil, Terminal, Copy, Mail, Share2, Moon, Sun, BadgeCheck } from "lucide-react";
 import { useGravatar } from "../shared/hooks/useGravatar";
 import { useSelector } from "react-redux";
 import { LoadingPage } from "../shared/components/LoadingPage";
@@ -115,6 +115,17 @@ function DeveloperSettings() {
   </ConfirmSheet>}</>;
 }
 
+function WeeklyEmailSwitch({ user }) {
+  const change = useSwitchWeeklyEmail();
+  const on = change.isPending ? change.variables : user.weeklyEmail !== false;
+  return <>
+    <button className="panel row" onClick={() => change.mutate(!on)} role="switch" aria-checked={on} disabled={change.isPending}>
+      <Mail /> Weekly spending email <span className="fp-toggle" />
+    </button>
+    {change.error && <p role="alert">Couldn’t change the weekly email. {change.error.message}</p>}
+  </>;
+}
+
 export default function ProfilePage() {
   const { user, loading: isLoading } = useSelector((state) => state.auth);
   const updateProfileMutation = useUpdateProfile();
@@ -214,6 +225,7 @@ export default function ProfilePage() {
         <button className="panel row" onClick={toggleTheme} role="switch" aria-checked={theme === "dark"}>
           {theme === "dark" ? <Moon /> : <Sun />} Dark mode <span className="fp-toggle" />
         </button>
+        <WeeklyEmailSwitch user={user} />
         <div className="panel fp-invite">
           <b>Invite friends</b>
           <p>Share FinPal to start splitting expenses together.</p>

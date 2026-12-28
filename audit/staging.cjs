@@ -90,12 +90,18 @@ module.exports = async ({app,server,dir,express}) => {
       await page.evaluate(()=>document.fonts.ready);
       await capture('QA-'+route);
       if (route==='profile') {
+        const weekly = state => page.getByRole('switch',{name:'Weekly spending email',checked:state,disabled:false});
+        await weekly(true).click();
+        await weekly(false).waitFor();
+        await page.reload();
+        await weekly(false).click();
+        await weekly(true).waitFor();
         await button('Edit profile').click();
         await page.getByLabel('First name').fill('Mira');
         await capture('EditProfile');
         await button('Save changes').click();
         await button('Edit profile').waitFor();
-        await page.getByRole('switch').click();
+        await page.getByRole('switch',{name:'Dark mode'}).click();
         await page.locator('html.dark').waitFor();
         await capture('ProfileNight');
         let release;
@@ -105,7 +111,7 @@ module.exports = async ({app,server,dir,express}) => {
         await text('Loading your account…').waitFor();
         await capture('NightLoader');
         release();
-        await page.getByRole('switch').click();
+        await page.getByRole('switch',{name:'Dark mode'}).click();
       }
       if (route==='ai-chat') {
         const dock=await page.locator('nav[aria-label=Main]').boundingBox();

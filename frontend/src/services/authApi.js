@@ -93,6 +93,16 @@ export const useUpdateProfile = () => {
   });
 };
 
+// Turns the weekly spending email on or off. Stays pending until the profile shows the saved value.
+export const useSwitchWeeklyEmail = () => {
+  const qc = useQueryClient();
+
+  return useMutation({
+    mutationFn: (weeklyEmail) => updateUserProfile({ weeklyEmail }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["currentUser"] }),
+  });
+};
+
 // FORGOT PASSWORD
 export const useForgotPassword = () => {
   return useMutation({

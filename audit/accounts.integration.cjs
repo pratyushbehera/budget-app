@@ -208,7 +208,7 @@ async function run() {
     assert.equal((await jobs.runWeeklyInsight(week)).insights,0);
     assert.match((await Notification.findOne({recipient:a.id,type:"Insight"})).message,/₹21\.00/);
     console.log("PASS real app export, private API headers and notification accounting");
-    await require('./emails.cjs').check({server,a,b});
+    await require('./emails.cjs').check({server,alex,a,b});
     await require('./bills.cjs')({server,alex,riya,a,category});
     await require('./notifications.cjs')({alex,riya,a,b});
     await require('./history.cjs')({alex,riya,a,b,category,income,bank,groupId:group.id});

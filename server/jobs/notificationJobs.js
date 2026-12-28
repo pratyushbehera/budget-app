@@ -51,7 +51,7 @@ async function emailInsight({ user, jobKey, ...summary }) {
  * Total spend for the last 7 days, saved in the app and emailed with a category breakdown.
  */
 exports.runWeeklyInsight = async (today = new Date()) => {
-  const users = await User.find({}).select('firstName email isVerified').lean();
+  const users = await User.find({}).select('firstName email isVerified weeklyEmail').lean();
   const daysBefore = days => new Date(today.getTime() - days * 86400000).toISOString().slice(0, 10);
   const start = daysBefore(6);
   const end = daysBefore(0);
@@ -75,7 +75,7 @@ exports.runWeeklyInsight = async (today = new Date()) => {
         message: `You spent ₹${(spend.total / 100).toFixed(2)} in the last 7 days. Check your dashboard for details!`,
       });
       if (note) sent.push(note);
-      if (user.isVerified) summaries.push({ user, jobKey, start, end, spend });
+      if (user.isVerified && user.weeklyEmail !== false) summaries.push({ user, jobKey, start, end, spend });
     }
   }
   await deliver(sent);

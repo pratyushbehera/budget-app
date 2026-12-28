@@ -15,7 +15,7 @@ exports.install = () => {
   });
 };
 
-exports.check = async ({server,a,b}) => {
+exports.check = async ({server,alex,a,b}) => {
   const User = require('../server/models/User');
   const Notification = require('../server/models/Notification');
   const { runWeeklyInsight } = require('../server/jobs/notificationJobs');
@@ -66,6 +66,18 @@ exports.check = async ({server,a,b}) => {
     assert.match(mail.sent[0].subject,/₹21 spent/);
     assert.ok(!mail.sent[0].text.includes(b.email));
     assert.ok((await Notification.findOne({jobKey:`weekly:${a.id}:2024-03-14`})).emailedAt);
+    // Turning it off in Settings stops the email and keeps the in-app insight. Accounts from before the switch are on.
+    await User.collection.updateOne({_id:a._id},{$unset:{weeklyEmail:1}});
+    assert.equal((await alex('GET','auth/me')).weeklyEmail,true);
+    await alex('PUT','auth/profile',{weeklyEmail:false});
+    assert.equal((await alex('GET','auth/me')).weeklyEmail,false);
+    await alex('PUT','auth/profile',{firstName:'Alex'});
+    const next = new Date('2024-03-15T10:00:00Z');
+    run = await runWeeklyInsight(next);
+    assert.ok(run.insights>=1);
+    assert.equal(run.emails,0);
+    await alex('PUT','auth/profile',{weeklyEmail:true});
+    assert.equal((await runWeeklyInsight(next)).emails,1);
     await User.updateOne({_id:a.id},{isVerified:false});
   } finally {
     process.stderr.write = write;

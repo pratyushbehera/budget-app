@@ -99,7 +99,7 @@ exports.loginUser = async (req, res) => {
 
 exports.getProfile = async (req, res) => {
   try {
-    const user = await User.findById(req.user.id).select('firstName lastName email isVerified createdAt updatedAt');
+    const user = await User.findById(req.user.id).select('firstName lastName email isVerified weeklyEmail createdAt updatedAt');
     if (!user) return res.status(404).json({ message: 'User not found' });
     res.json(user);
   } catch (error) {
@@ -116,6 +116,7 @@ exports.updateProfile = async (req, res) => {
     user.lastName = req.body.lastName || user.lastName;
     user.email = req.body.email || user.email;
     if (req.body.password) user.password = req.body.password;
+    if (typeof req.body.weeklyEmail === 'boolean') user.weeklyEmail = req.body.weeklyEmail;
 
     // Revoke first, so a new password never takes effect while an old key still works.
     if (req.body.password) await DeveloperKey.deleteMany({ userId: user._id });
