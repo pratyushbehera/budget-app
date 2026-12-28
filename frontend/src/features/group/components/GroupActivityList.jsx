@@ -1,6 +1,7 @@
 import { ArrowRightLeft, Bell, LogOut, Pencil, Receipt, Trash2, UserMinus, UserPlus } from "lucide-react";
 import { useSelector } from "react-redux";
 import { useGroupActivity } from "../../../services/groupApi";
+import { ShowMore } from "../../../shared/components/ShowMore";
 import { formatCurrency } from "../../../shared/utils/formatCurrency";
 
 const events = {
@@ -22,7 +23,7 @@ export default function GroupActivityList({ groupId }) {
     <div className="panel">
       {isLoading ? <p>Loading history…</p> : error ? <button onClick={() => refetch()}>Retry loading history</button> :
         !data.length && <p>No updates yet.</p>}
-      {data.map(item => {
+      <ShowMore items={data} label="updates">{shown => shown.map(item => {
         const [Icon, describe] = events[item.type] || [Bell, () => "updated the group"];
         return <div className="row" key={item._id}>
           <span className="icon"><Icon /></span>
@@ -30,7 +31,7 @@ export default function GroupActivityList({ groupId }) {
             <small>{new Date(item.createdAt).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" })}</small>
           </span>
         </div>;
-      })}
+      })}</ShowMore>
     </div>
   </div>;
 }

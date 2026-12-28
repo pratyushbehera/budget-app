@@ -394,3 +394,18 @@
 /* Four header actions need the room on phones and beside the desktop navigation. */
 @media(max-width:480px) { .fp-ui .fp-welcome .fp-mark { display:none; } }
 @media(min-width:900px) and (max-width:1200px) { .fp-ui nav { left:46%; } }
+
+/* Long lists, budget use and payments waiting for approval */
+.fp-ui .fp-show-more { display:flex; flex-wrap:wrap; align-items:center; gap:4px 16px; padding-top:8px; }
+.fp-ui .fp-show-more button { color:var(--mint); font-size:14px; font-weight:600; }
+.fp-ui .fp-show-more small { margin-left:auto; }
+.fp-usage { display:grid; gap:8px; padding:12px 0; }
+.fp-usage+.fp-usage,.fp-ui .fp-due { border-top:1px solid var(--line); }
+.fp-usage>div { display:flex; flex-wrap:wrap; justify-content:space-between; gap:4px 12px; overflow-wrap:anywhere; }
+.fp-ui .fp-usage progress { margin:0; height:8px; }
+.fp-ui :is(.fp-usage,.fp-trend-line) progress { background:var(--line); }
+.fp-ui :is(.fp-usage,.fp-trend-line) progress::-webkit-progress-value { background:var(--mint); }
+.fp-ui :is(.fp-usage,.fp-trend-line) progress::-moz-progress-bar { background:var(--mint); }
+.fp-ui .fp-usage[data-over=true] progress::-webkit-progress-value { background:#d9545e; }
+.fp-ui .fp-usage[data-over=true] progress::-moz-progress-bar { background:#d9545e; }
+.fp-ui .fp-due { padding-top:14px; margin-top:14px; }

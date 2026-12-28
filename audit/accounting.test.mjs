@@ -115,3 +115,17 @@ test("category comparisons use the prior three months including zeros and exclud
   assert.equal(difference(51,34),"50% higher");
   assert.equal(difference(100,100),"No change");
 });
+
+test("budget use lists over-budget first and savings keep the latest six months",async()=>{
+  const {budgetUse,monthlySavings} = await import("../frontend/src/features/dashboard/budgetUse.mjs");
+  const rows = budgetUse({
+    Food:{plannedAmount:100,spentAmount:40.1},Rent:{plannedAmount:50,spentAmount:60.05},
+    Bonus:{plannedAmount:900,spentAmount:0},Gift:{plannedAmount:0,spentAmount:5},Idle:{plannedAmount:0,spentAmount:0},
+  },[{name:"Bonus",type:"Income"},{name:"Food",type:"Expense"}]);
+  assert.deepEqual(rows.map(r=>[r.name,r.left]),[["Rent",-1005],["Food",5990],["Gift",-500]]);
+  assert.deepEqual(budgetUse(undefined,[]),[]);
+  const labels = Array.from({length:12},(_,i)=>"M"+i);
+  const months = monthlySavings({labels,income:labels.map(()=>10.1),spend:labels.map((_,i)=>i===11?20.2:0.2)});
+  assert.equal(months.length,6);
+  assert.deepEqual([months[0].label,months[0].saved,months[5].saved],["M6",990,-1010]);
+});
