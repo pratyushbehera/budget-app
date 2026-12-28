@@ -25,6 +25,8 @@ const profileSchema = yup.object().shape({
     ),
 });
 
+const MCP_URL = import.meta.env.VITE_MCP_URL || "https://finpal-mcp-production.up.railway.app/api/mcp/sse";
+
 function DeveloperSettings() {
   const [devKey, setDevKey] = useState("");
   const [copied, setCopied] = useState(false);
@@ -49,9 +51,10 @@ function DeveloperSettings() {
     }
   };
 
+  // Keep the space in the env value. Claude Desktop on Windows breaks arguments that contain spaces.
   const config = JSON.stringify({ mcpServers: { finpal: {
-    command: "npx", args: ["-y", "mcp-remote", "https://finpal-mcp-production.up.railway.app/api/mcp/sse"],
-    env: { API_TOKEN: devKey },
+    command: "npx", args: ["-y", "mcp-remote", MCP_URL, "--header", "Authorization:${AUTH_HEADER}"],
+    env: { AUTH_HEADER: `Bearer ${devKey}` },
   } } }, null, 2);
   async function copy(value) {
     try {
@@ -68,7 +71,7 @@ function DeveloperSettings() {
     {devKey && <div className="fp-stack">
       <label className="fp-field">Developer key<input readOnly type="password" value={devKey} /></label>
       <button className="secondary" onClick={() => copy(devKey)}>Copy key</button>
-      <small>Paste the configuration into claude_desktop_config.json and restart Claude Desktop.</small>
+      <small>Install Node.js, copy the configuration into claude_desktop_config.json and restart Claude Desktop. If the file already lists other servers, add only the finpal entry.</small>
       <details><summary>View configuration</summary><pre>{config}</pre></details>
       <button className="secondary" onClick={() => copy(config)}>Copy configuration</button>
       {copied && <small role="status">Copied</small>}

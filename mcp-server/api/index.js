@@ -7,6 +7,7 @@ dotenv.config();
 
 const app = createMcpExpressApp({
     allowedHosts: [
+        'finpal-mcp-production.up.railway.app', // Published in the profile page setup steps
         'budget-app-production-6630.up.railway.app',
         'localhost',
         '127.0.0.1'
@@ -18,12 +19,16 @@ app.use(cors());
 const transports = {};
 
 app.get('/api/mcp/sse', async (req, res) => {
+    // Extract token from request (header or query param)
+    const token = req.headers.authorization?.replace(/^Bearer\s+/i, '') || req.query.token;
+    // Never fall back to the server's own API_TOKEN for a remote caller
+    if (!token) {
+        return res.status(401).send('Developer key required');
+    }
+
     try {
         const transport = new SSEServerTransport('/api/mcp/messages', res);
         const sessionId = transport.sessionId;
-
-        // Extract token from request (header or query param)
-        const token = req.headers.authorization?.replace('Bearer ', '') || req.query.token;
 
         transports[sessionId] = {
             transport,

@@ -16,9 +16,9 @@ This MCP server acts as an intermediary. When tools are called, it forwards the 
    ```
 2. Create a `.env` file (optional but recommended for authentication):
    ```env
-   # Point to your core backend API (e.g. localhost:3000 or a deployed URL)
-   API_URL=http://localhost:3000/api
-   # API token if your backend requires one
+   # Point to your core backend API (e.g. localhost:5001 or a deployed URL)
+   API_URL=http://localhost:5001/api
+   # Developer key from the profile page. Only stdio.js uses it.
    API_TOKEN=your_token_here
    ```
 3. Start the local server:
@@ -43,7 +43,8 @@ To connect Claude Desktop to this server locally, use the **stdio** entry point.
          "command": "node",
          "args": ["/Users/pratyushbehera/budget-app/mcp-server/stdio.js"],
          "env": {
-            "API_URL": "http://localhost:3000/api"
+            "API_URL": "http://localhost:5001/api",
+            "API_TOKEN": "your_developer_key"
          }
        }
      }
@@ -53,6 +54,31 @@ To connect Claude Desktop to this server locally, use the **stdio** entry point.
 
 > [!NOTE]
 > Using `stdio.js` directly avoids JSON parsing errors often caused by intermediate bridges. We still use the SSE version (`api/index.js`) for the Vercel deployment.
+
+## Connecting to the hosted server
+
+In FinPal open Settings, then Developer access. Generate a key and copy the configuration. It runs `mcp-remote`, which needs Node.js, and sends the key as an `Authorization` header:
+
+```json
+{
+  "mcpServers": {
+    "finpal": {
+      "command": "npx",
+      "args": ["-y", "mcp-remote", "https://finpal-mcp-production.up.railway.app/api/mcp/sse", "--header", "Authorization:${AUTH_HEADER}"],
+      "env": { "AUTH_HEADER": "Bearer your_developer_key" }
+    }
+  }
+}
+```
+
+A connection without a key gets a 401. The server's own `API_TOKEN` is never used for remote callers. A new public address must be added to `allowedHosts` in `api/index.js`, otherwise every request gets a 403.
+
+To check these steps against disposable local services, install the `server`, `frontend` and `mcp-server` dependencies, make Playwright available to Node and run this from the repository root. Set `MONGOD` and `CHROMIUM` if they are not on the default paths:
+
+```bash
+VITE_BACKEND_URL='' VITE_MCP_URL=http://localhost:3001/api/mcp/sse npm run build --prefix frontend
+node audit/connector.cjs
+```
 
 ## Deploying to Vercel
 
@@ -64,7 +90,7 @@ Because we used Express + SSE, deployment to Vercel is extremely straightforward
    cd mcp-server
    vercel
    ```
-3. Set your `API_URL` and `API_TOKEN` Vercel environment variables directly in the Vercel dashboard.
+3. Set your `API_URL` environment variable directly in the Vercel dashboard.
 
 Vercel will automatically look at `vercel.json` and map `/api/*` requests to the serverless function defined in `api/index.js`. 
 
