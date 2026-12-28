@@ -60,7 +60,7 @@ Object.assign(fixtures,{
 (async()=>{
  const browser=await chromium.launch({executablePath:process.env.CHROMIUM||"/usr/bin/chromium"});
  try {
-  const page=await browser.newPage({viewport:{width:390,height:844},serviceWorkers:"block",reducedMotion:"reduce"});
+  let page=await browser.newPage({viewport:{width:390,height:844},serviceWorkers:"block",reducedMotion:"reduce"});
   page.setDefaultTimeout(7000);
   await page.addInitScript(()=>{localStorage.setItem("auth-token","test");localStorage.setItem("app-theme","dark");});
   const errors=[];
@@ -245,6 +245,43 @@ Object.assign(fixtures,{
   await page.getByText("Balance on hold").waitFor({timeout:15000});
   await page.getByText("Shares add up to ₹600").waitFor();
   await capture("AppGroupReview");
+  const status=async(name,title)=>{
+    for(const [theme,width] of [["dark",390],["light",390],["light",320],["dark",1280]]){
+      await page.setViewportSize({width,height:844});
+      await page.evaluate(value=>localStorage.setItem("app-theme",value),theme);
+      await page.reload();
+      await page.getByRole("heading",{name:title}).waitFor({timeout:15000});
+      assert.equal(await page.locator(".fp-status").evaluate(el=>getComputedStyle(el).backgroundColor),
+        theme==="dark"?"rgb(16, 19, 19)":"rgb(244, 246, 244)",name+" ignores the "+theme+" theme");
+      await capture(name+theme+width);
+    }
+  };
+  // addInitScript resets the theme on every load, so these pages use their own context.
+  page=await (await browser.newContext({serviceWorkers:"block",reducedMotion:"reduce"})).newPage();
+  page.setDefaultTimeout(7000);
+  page.on("pageerror",e=>errors.push(e.message));
+  let accountFails=false;
+  await page.route("**/*",route=>{
+    const url=new URL(route.request().url());
+    if(url.origin!==origin||/\/assets\/CategoryPage-.*\.js$/.test(url.pathname))return route.abort();
+    if(!url.pathname.startsWith("/api/"))return route.continue();
+    if(accountFails&&url.pathname==="/api/auth/me")return route.fulfill({status:500,json:{message:"Down"}});
+    return route.fulfill({json:fixtures[url.pathname]||[]});
+  });
+  await page.goto(origin+"/no-such-page");
+  await page.evaluate(()=>localStorage.setItem("auth-token","test"));
+  await status("NotFound","Page not found");
+  await page.getByRole("link",{name:"Go to Home"}).click();
+  await page.waitForURL(origin+"/dashboard");
+  await page.goto(origin+"/categories");
+  await status("Crash","Something went wrong");
+  await page.getByRole("link",{name:"Go to Home"}).click();
+  await page.getByText("Hi, Alex").waitFor();
+  accountFails=true;
+  await status("AccountError","Couldn’t load your account");
+  accountFails=false;
+  await click("Try again");
+  await page.getByText("Hi, Alex").waitFor();
   assert.deepEqual(errors,[]);
   console.log("PASS responsive dashboard, themes, menu, routes and personal/group requests");
  }finally{await browser.close();}

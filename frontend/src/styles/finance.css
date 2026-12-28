@@ -257,7 +257,7 @@
 .fp-ui .fp-field input,.fp-ui .fp-field textarea { width:100%; resize:vertical; }
 .fp-ui .fp-actions button { flex:1; margin:0; min-height:50px; }
 .fp-ui .fp-actions .primary { flex:1.65; }
-.fp-ui button.secondary,.fp-ui button.danger,.fp-ui .fp-period {
+.fp-ui button.secondary,.fp-ui a.secondary,.fp-ui button.danger,.fp-ui .fp-period {
   padding:10px 14px; font-weight:600; border-radius:16px; border:1px solid var(--line); background:var(--card);
 }
 .fp-ui button.danger { color:#fff; background:#ba3842; border-color:transparent; }
@@ -369,9 +369,13 @@
 .fp-ui .overview .fp-accounts-title button { width:auto; min-width:44px; gap:4px; font-size:14px; }
 .fp-ui button.fp-setup { text-align:left; width:100%; display:grid; justify-content:start; gap:8px; line-height:1.5; }
 .fp-setup b { color:var(--mint); }
-.fp-recover { min-height:100dvh; display:grid; place-content:center; gap:16px; padding:24px; text-align:center; }
-.fp-recover h1 { font-size:24px; font-weight:600; }
-.fp-recover button { padding:14px; border-radius:16px; background:#a1efcd; color:#10261e; }
+/* Full-page messages: missing page, crash and account loading failure. */
+.fp-status main>.secondary { min-height:50px; }
+.fp-status main { width:100%; max-width:480px; margin:auto; gap:16px; }
+.fp-entry.fp-status .hero h1 { max-width:62%; font-size:clamp(25px,6.8vw,34px); }
+.fp-status .hero>span { display:block; margin-bottom:8px; }
+.fp-ui .fp-status-message { margin:4px 6px 8px; font-size:16px; line-height:1.5; }
+.fp-ui a:is(.primary,.secondary) { display:flex; align-items:center; justify-content:center; text-decoration:none; }
 .fp-toasts { position:fixed; inset:calc(14px + env(safe-area-inset-top)) 14px auto; z-index:100; display:grid; justify-items:center; gap:10px; pointer-events:none; }
 .fp-toast { width:min(100%,380px); display:grid; grid-template-columns:auto minmax(0,1fr) 44px; align-items:center; gap:12px; padding:10px 6px 10px 16px; border:1px solid #d6e5de; border-radius:19px; box-shadow:0 12px 40px #05150f25; color:#16201d; background:#fcfffded; backdrop-filter:blur(16px); font:14px/1.4 system-ui,sans-serif; overflow-wrap:anywhere; }
 .dark .fp-toast { background:#1c2422ef; border-color:#39514a; color:#f2faf6; }
@@ -386,7 +390,7 @@
   .fp-toggle::after { transition:transform .2s ease-out; }
 }
 @media(min-width:900px) {
-  .fp-entry main { grid-template-columns:minmax(0,1.2fr) minmax(350px,1fr); gap:7%; }
+  .fp-entry:not(.fp-status) main { grid-template-columns:minmax(0,1.2fr) minmax(350px,1fr); gap:7%; }
   .fp-profile-grid { grid-template-columns:minmax(0,1fr) minmax(0,1.2fr); }
   .fp-entry .fp-intro h1 { font-size:clamp(34px,3.9vw,48px); }
   .fp-entry .fp-intro .hero { padding:38px; }

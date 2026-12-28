@@ -1,5 +1,6 @@
 import { useAuth } from "../../contexts/AuthContext";
 import { LoadingPage } from "../../shared/components/LoadingPage";
+import { StatusPage } from "../../shared/components/StatusPage";
 import { Suspense, lazy } from "react";
 import { Routes, Route, Navigate } from "react-router-dom";
 import { useSelector } from "react-redux";
@@ -27,12 +28,10 @@ function ProtectedRoute({ children }) {
   if (!localStorage.getItem("auth-token")) return <Navigate to="/" replace />;
   if (isAuthenticated) return children;
   if (!error) return <LoadingPage page="your account" />;
-  return <main className="fp-recover">
-    <h1>Couldn’t load your account</h1>
-    <p>Check your connection and try again.</p>
-    <button onClick={refreshUser}>Try again</button>
-    <button onClick={logout}>Sign out</button>
-  </main>;
+  return <StatusPage title="Couldn’t load your account" message="Check your connection and try again.">
+    <button className="primary" onClick={refreshUser}>Try again</button>
+    <button className="secondary" onClick={logout}>Sign out</button>
+  </StatusPage>;
 }
 
 // Public Route component (redirect to dashboard if already authenticated)
