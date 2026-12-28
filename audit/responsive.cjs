@@ -8,10 +8,14 @@ const group = {
   _id:"000000000000000000000004",name:"Goa Trip",createdBy:users[0]._id,
   members:users.map(userId => ({userId,email:userId.email,status:"accepted"}))
 };
+const invite = {
+  _id:"000000000000000000000006",name:"Flat 4B",description:"Rent and groceries",createdBy:users[1]._id,
+  members:[{userId:users[1]._id,email:users[1].email,status:"accepted"},{userId:users[0]._id,email:users[0].email,status:"pending"}]
+};
 const fixtures = {
   "/api/auth/me":users[0],
   "/api/categories":[{_id:"000000000000000000000005",name:"Dinner",type:"Expense",group:"Wants"}],
-  "/api/groups":[group],
+  "/api/groups":[group,invite],
   ["/api/groups/"+group._id]:group,
   ["/api/groups/"+group._id+"/activity"]:[
     {_id:"a1",type:"transaction",actorId:users[0],data:{amount:1500},createdAt:"2026-09-04T10:00:00Z"},
@@ -49,12 +53,20 @@ Object.assign(fixtures,{
   const errors=[];
   page.on("pageerror",e=>{console.error(e.message);errors.push(e.message)});
   const writes=[];
+  let review=null;
   await page.route("**/*",route=>{
     const req=route.request(), url=new URL(req.url());
     if(url.origin!==origin)return route.abort();
     if(!url.pathname.startsWith("/api/"))return route.continue();
     const read=/^\/api\/notifications\/(?:(n\d)\/read|read-all)$/.exec(url.pathname);
     if(read)for(const item of fixtures["/api/notifications"])if(!read[1]||item._id===read[1])item.isRead=true;
+    if(url.pathname==="/api/groups/invites/accept"){
+      const {groupId,reject}=req.postDataJSON();
+      assert.deepEqual([groupId,reject],[invite._id,true]);
+      fixtures["/api/groups"]=[group];
+      return route.fulfill({json:{}});
+    }
+    if(review&&url.pathname.endsWith("/summary"))return route.fulfill({status:409,json:{message:"Review",review}});
     if(req.method()==="POST")writes.push(req.postDataJSON());
     return route.fulfill({json:fixtures[url.pathname]||[]});
   });
@@ -63,10 +75,20 @@ Object.assign(fixtures,{
     if(process.env.CAPTURE)await page.screenshot({path:process.env.CAPTURE+"/"+name+".png"});
     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),name+" overflow");
   };
+  await page.clock.setFixedTime(new Date(2026,8,4,9));
   await page.goto(origin+"/dashboard");
   await page.getByText("₹16,800",{exact:true}).waitFor();
   await page.getByText("Dinner at Olive").waitFor();
+  await page.locator(".hero [data-sky=sun]").waitFor();
+  await page.getByText("1 pending group invite").waitFor();
   await capture("AppHome");
+  await page.clock.setFixedTime(new Date(2026,8,4,18));
+  await page.reload();
+  await page.locator(".hero [data-sky=moon]").waitFor();
+  await capture("AppHomeEvening");
+  await page.clock.setFixedTime(new Date(2026,8,5,6));
+  await page.reload();
+  await page.locator(".hero [data-sky=sun]").waitFor();
   await click("Switch theme");
   await capture("AppLight");
   await click("Switch theme");
@@ -111,6 +133,12 @@ Object.assign(fixtures,{
   await capture("AppPlan");
   await click("Groups");
   await page.getByText("Money Groups").waitFor();
+  await page.getByText("Flat 4B").waitFor();
+  await capture("AppInvite");
+  const [decline,accept]=await Promise.all(["Decline","Accept"].map(name=>page.getByRole("button",{name,exact:true}).boundingBox()));
+  assert.ok(Math.abs(decline.y-accept.y)<2,"Invite actions misaligned");
+  await click("Decline");
+  await page.getByText("Flat 4B").waitFor({state:"detached"});
   await capture("AppGroups");
   await click("Joined");
   await page.getByText("You haven't joined any groups yet.").waitFor();
@@ -133,6 +161,11 @@ Object.assign(fixtures,{
   assert.equal(writes[1].paidBy,users[1]._id);
   assert.equal(writes[1].accountId,undefined);
   assert.deepEqual(writes[1].splitDetails.map(s=>s.shareAmount),[33.34,33.33,33.33]);
+  review=[{id:"x",date:"2026-08-01",notes:"Hotel",amount:900,allocated:600,payer:"Rahul"}];
+  await page.reload();
+  await page.getByText("Balance on hold").waitFor({timeout:15000});
+  await page.getByText("Shares add up to ₹600").waitFor();
+  await capture("AppGroupReview");
   assert.deepEqual(errors,[]);
   console.log("PASS responsive dashboard, themes, menu, routes and personal/group requests");
  }finally{await browser.close();}

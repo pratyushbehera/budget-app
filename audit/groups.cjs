@@ -3,6 +3,7 @@ const assert = require("node:assert/strict");
 const { Transaction } = require("../server/models/Budget");
 const Category = require("../server/models/Category");
 const Group = require("../server/models/Group");
+const { ledger } = require("../server/utils/groupLedger");
 const Activity = require("../server/models/GroupActivity");
 const groups = require("../server/controllers/groupController");
 const { addTransaction, editTransaction, deleteTransaction } = require("../server/controllers/transactionController");
@@ -94,7 +95,19 @@ async function run() {
   const summary = await call(groups.getGroupSummary);
   check("Net paise after rounded thirds",Object.values(summary.rawBalances)
     .reduce((sum,n) => sum + Math.round(n*100),0),0);
+  // Older clients rounded each share on its own and saved settlements with float drift.
   rows[0].splitDetails[0].shareAmount = 33.33;
+  const legacy = await call(groups.getGroupSummary);
+  check("Legacy rounding keeps each stored share",legacy.rawBalances[a],-33.33);
+  check("Payer absorbs the leftover paisa",legacy.rawBalances[b],66.66);
+  check("Legacy total keeps the full amount",legacy.totalPaid.find(m=>m.id===b).amount,100);
+  rows.push(new Transaction({id:"drift",userId:a,paidBy:a,groupId,amount:33.330000000000005,date:"2026-01-02",
+    category:"Settlement",notes:"Settlement between members",splitDetails:[{userId:b,shareAmount:33.330000000000005}]}));
+  check("Drifted settlement clears the debt",(await call(groups.getGroupSummary)).rawBalances[a],0);
+  rows.pop();
+  rows[0].splitDetails[0].shareAmount = 33.31;
+  assert.deepEqual(ledger({members},rows).review.map(r=>[r.id,r.amount,r.allocated]),[["meal",100,99.97]]);
+  assert.equal(ledger({members},[{...rows[0].toObject(),splitDetails:[]}]).review[0].allocated,0);
   await call(groups.getGroupSummary,{},a,409);
   await call(groups.settleUp,{id:"blocked",from:a,to:b,amount:1},a,409);
   await expense(0.01,[0.01,0,0]);

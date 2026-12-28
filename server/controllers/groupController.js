@@ -1,3 +1,4 @@
+const { isObjectIdOrHexString } = require('mongoose');
 const reportError = require('../utils/reportError');
 const { Transaction } = require('../models/Budget');
 const Group = require('../models/Group');
@@ -113,8 +114,8 @@ exports.getGroupSummary = async (req, res) => {
     // 2. Load all group transactions
     const transactions = await Transaction.find({ groupId });
 
-    const { balances, totalPaid, needsReview } = ledger(group, transactions);
-    if (needsReview) return res.status(409).json({ message: 'Review group expenses with mismatched shares before settling' });
+    const { balances, totalPaid, review } = ledger(group, transactions);
+    if (review.length) return res.status(409).json({ message: 'Review group expenses with mismatched shares before settling', review });
     const creditors = [];
     const debtors = [];
 
@@ -189,8 +190,8 @@ exports.settleUp = async (req, res) => {
       return res.status(403).json({ message: 'Only the paying member can settle' });
     if (!active(group, to) || from === to || !paise(amount))
       return res.status(400).json({ message: 'Invalid settlement' });
-    const { balances, needsReview } = ledger(group, await Transaction.find({ groupId }));
-    if (needsReview) return res.status(409).json({ message: 'Review mismatched shares first' });
+    const { balances, review } = ledger(group, await Transaction.find({ groupId }));
+    if (review.length) return res.status(409).json({ message: 'Review mismatched shares first' });
     if (paise(amount) > Math.min(-balances[from], balances[to]))
       return res.status(400).json({ message: 'Settlement exceeds outstanding balance' });
 
@@ -415,21 +416,18 @@ exports.acceptInvite = async (req, res) => {
   try {
     const userId = req.user.id;
     const email = req.user.email;
-    const { groupId } = req.body;
+    const { groupId, reject } = req.body;
+    if (!isObjectIdOrHexString(groupId)) return res.status(400).json({ message: 'Invalid groupId' });
 
-    const groups = await Group.find({ 'members.email': email, _id: groupId });
+    const invite = { email, status: 'pending' };
+    const result = await Group.updateOne(
+      { _id: groupId, members: { $elemMatch: invite } },
+      reject === true ? { $pull: { members: invite } } :
+        { $set: { 'members.$.status': 'accepted', 'members.$.userId': userId } },
+    );
+    if (!result.matchedCount) return res.status(404).json({ message: 'Invite no longer available' });
 
-    groups.forEach(async (g) => {
-      const member = g.members.find((m) => m.email === email);
-
-      if (member && member.status === 'pending') {
-        member.status = 'accepted';
-        member.userId = userId;
-        await g.save();
-      }
-    });
-
-    res.json({ message: 'Invites accepted successfully' });
+    res.json({ message: reject === true ? 'Invite declined' : 'Invite accepted successfully' });
   } catch (err) {
     res.status(500).json({ message: err.message });
   }

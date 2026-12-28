@@ -31,6 +31,18 @@ function isSettlement(tx) {
     tx.category === 'Settlement' && tx.notes === 'Settlement between members');
 }
 
+// Older clients stored settlement amounts with binary float drift, such as 66.67000000000002.
+function storedPaise(value) {
+  const units = Math.round(Number(value) * 100);
+  return Number.isSafeInteger(units) && units >= 0 ? units : NaN;
+}
+
+// They also rounded every share separately, so ₹100 split three ways was saved as 3 × ₹33.33.
+// Each share can be off by half a paisa. Anything beyond that is a real mismatch.
+function roundingOnly(amount, allocated, count) {
+  return Math.abs(amount - allocated) <= Math.max(1, Math.floor(count / 2));
+}
+
 function ledger(group, rows) {
   const balances = Object.create(null);
   const paid = Object.create(null);
@@ -39,16 +51,18 @@ function ledger(group, rows) {
     balances[id] = 0;
     paid[id] = { id, name: m.userId?.firstName || m.email, email: m.email, amount: 0 };
   }
-  let needsReview = false;
+  const review = [];
   for (const tx of rows) {
     const payer = String(tx.paidBy || tx.userId);
-    const amount = paise(tx.amount);
-    const allocated = tx.splitDetails.reduce((sum, s) => sum + paise(s.shareAmount), 0);
-    if (!amount || amount !== allocated) {
-      needsReview = true;
+    const amount = storedPaise(tx.amount);
+    const allocated = tx.splitDetails.reduce((sum, s) => sum + storedPaise(s.shareAmount), 0);
+    if (!amount || !allocated || !roundingOnly(amount, allocated, tx.splitDetails.length)) {
+      review.push({ id: tx.id, date: tx.date, notes: tx.notes, amount: tx.amount,
+        allocated: Number.isNaN(allocated) ? null : allocated / 100, payer: paid[payer]?.name || 'Former member' });
       continue;
     }
-    balances[payer] = (balances[payer] || 0) + amount;
+    // Everyone owes the share they were shown. The payer absorbs any leftover paise.
+    balances[payer] = (balances[payer] || 0) + allocated;
     if (!isSettlement(tx)) {
       paid[payer] ||= { id: payer, name: 'Unknown', amount: 0 };
       paid[payer].amount += amount;
@@ -56,10 +70,10 @@ function ledger(group, rows) {
     for (const s of tx.splitDetails) {
       const member = group.members.find(m => m.email && m.email === s.email);
       const id = String(s.userId || member?.userId?._id || member?.userId || s.email);
-      balances[id] = (balances[id] || 0) - Math.round(s.shareAmount * 100);
+      balances[id] = (balances[id] || 0) - storedPaise(s.shareAmount);
     }
   }
-  return { balances, needsReview, totalPaid: Object.values(paid).map(m => ({ ...m, amount: m.amount / 100 })) };
+  return { balances, review, totalPaid: Object.values(paid).map(m => ({ ...m, amount: m.amount / 100 })) };
 }
 
 module.exports = { paise, active, splitError, isSettlement, ledger };

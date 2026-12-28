@@ -1,18 +1,17 @@
 import { useState } from "react";
 import { useSelector } from "react-redux";
 import { Plus } from "lucide-react";
-import { useAcceptInvite, useGroups } from "../services/groupApi";
+import { useGroups } from "../services/groupApi";
 import GroupCard from "../features/group/components/GroupCard";
+import { InviteCard } from "../features/group/components/InviteCard";
 import CreateGroupModal from "../features/group/components/CreateGroup";
 import Tab from "../shared/components/Tab";
 import { LoadingPage } from "../shared/components/LoadingPage";
-import Button from "@/shared/system/Button";
 
 
 const GroupsPage = () => {
   const { user } = useSelector((s) => s.auth);
   const { data: groups = [], isLoading, error, refetch } = useGroups(user?._id);
-  const acceptInvite = useAcceptInvite();
   const [showCreate, setShowCreate] = useState(false);
 
   const [activeTab, setActiveTab] = useState("owner");
@@ -42,60 +41,9 @@ const GroupsPage = () => {
 
       {/* PENDING INVITES */}
       {pendingGroups.length > 0 && (
-        <section className="space-y-6 animate-slide-in">
-          <div className="flex items-center gap-4">
-            <h2 className="text-sm font-black uppercase tracking-[0.3em] text-secondary-500">
-              Pending Invites
-            </h2>
-            <div className="h-px flex-1 bg-secondary-100 dark:bg-secondary-900/30"></div>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
-            {pendingGroups.map((g) => (
-              <div
-                key={g._id}
-                className="relative overflow-hidden rounded-[2.5rem] p-8 text-white shadow-2xl shadow-emerald-500/20 
-                         bg-gradient-to-br from-emerald-500 to-teal-600 transition-transform hover:scale-[1.02]"
-              >
-                <div className="absolute -right-6 -bottom-6 opacity-20 text-white">
-                  <Plus size={140} strokeWidth={1} />
-                </div>
-
-                <div className="relative z-10 space-y-4">
-                  <div>
-                    <h3 className="text-2xl font-black tracking-tighter capitalize">
-                      {g.name}
-                    </h3>
-                    <p className="text-sm mt-1 opacity-90 font-medium">
-                      {g.description ||
-                        "You've been invited to join this budget group."}
-                    </p>
-                  </div>
-
-                  <p className="text-xs font-black uppercase tracking-widest bg-white/10 w-fit px-3 py-1 rounded-full border border-white/10">
-                    From:{" "}
-                    {g.members.find((m) => m.userId === g.createdBy)?.email ||
-                      "FinPal User"}
-                  </p>
-
-                  <div className="flex gap-3 pt-2">
-                    <Button
-                      onClick={() =>
-                        acceptInvite.mutate({ groupId: g._id, reject: true })
-                      }
-                      variant="secondary"
-                      size="sm"
-                    >
-                      Decline
-                    </Button>
-                    <Button onClick={() => acceptInvite.mutate(g._id)} size="sm">
-                      Accept
-                    </Button>
-                  </div>
-                </div>
-              </div>
-            ))}
-          </div>
+        <section className="fp-ui fp-stack">
+          <h2>Pending invites</h2>
+          {pendingGroups.map(g => <InviteCard key={g._id} group={g} />)}
         </section>
       )}
 

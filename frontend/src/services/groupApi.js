@@ -119,8 +119,8 @@ export const useAcceptInvite = () => {
   const qc = useQueryClient();
 
   return useMutation({
-    mutationFn: (groupId) =>
-      api.post("/api/groups/invites/accept", { groupId }),
+    mutationFn: ({ groupId, reject }) =>
+      api.post("/api/groups/invites/accept", { groupId, reject }),
 
     onSuccess: () => qc.invalidateQueries(["groups"]),
   });

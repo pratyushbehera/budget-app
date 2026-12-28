@@ -14,6 +14,7 @@ export default function GroupSummary({ groupId }) {
   const settle = useSettleUp(groupId);
   const [payment, setPayment] = useState(null);
   if (isLoading || !user) return <p>Loading balances…</p>;
+  if (error?.data?.review?.length) return <Review items={error.data.review} />;
   if (error || !data) return <p role="alert">{error?.message || "Group balances unavailable"}</p>;
   const net = data.rawBalances[user._id] ?? 0;
   const total = data.totalPaid.reduce((n, m) => n + Math.round(m.amount * 100), 0);
@@ -48,5 +49,21 @@ export default function GroupSummary({ groupId }) {
       {settle.error && <p role="alert">{settle.error.message}</p>}
       <button className="primary" disabled={settle.isPending} onClick={record}>Confirm payment</button>
     </Sheet>}
+  </div>;
+}
+
+function Review({ items }) {
+  return <div className="fp-ui">
+    <div className="panel">
+      <h2>Balance on hold</h2>
+      <p>The shares below don’t add up to the amount paid. The payer can open each one in Activity and edit the split. The balance returns once they match.</p>
+      {items.map(item => <div key={item.id} className="row">
+        <span className="flex-1 min-w-0">{item.notes || "Group expense"}
+          <small>{item.payer} paid · {item.date}</small>
+          <small>{item.allocated ? `Shares add up to ${formatCurrency(item.allocated)}` : "No valid shares"}</small>
+        </span>
+        <strong>{formatCurrency(item.amount)}</strong>
+      </div>)}
+    </div>
   </div>;
 }
