@@ -1,5 +1,7 @@
 # FinPal
 
+[Roadmap and agent handoff](plans.md)
+
 [Phase 8 verification, migration and release checklist](audit/RELEASE.md)
 
 [Import bank statements and review duplicates](audit/IMPORTS.md)
