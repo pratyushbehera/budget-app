@@ -229,13 +229,35 @@
 @media(min-width:900px){.fp-columns{grid-template-columns:repeat(2,minmax(0,1fr));gap:32px}.fp-ui .plan h2:first-child{margin-top:0}}
 
 /* Keep the chat composer clear of the mobile dock and scroll messages independently. */
-.fp-main .fp-chat {
-  height: calc(100dvh - 216px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
-  min-height: 320px;
-  border-radius: 20px;
+.fp-chat {
+  display:flex; flex-direction:column; gap:12px; max-width:760px; margin:auto; min-height:320px;
+  height:calc(100dvh - 216px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
 }
-@media (min-width: 900px) {
-  .fp-main .fp-chat { height: calc(100dvh - 178px); }
+.fp-ui .fp-chat .heading { margin:0; }
+.fp-messages { flex:1; min-height:0; overflow-y:auto; overscroll-behavior:contain; display:flex; flex-direction:column; gap:12px; padding:2px; }
+.fp-message { max-width:88%; padding:12px 16px; border-radius:20px 20px 20px 6px; background:var(--card); border:1px solid var(--line); line-height:1.5; overflow-wrap:anywhere; }
+.fp-message[data-from=user] { align-self:flex-end; border-radius:20px 20px 6px 20px; background:color-mix(in srgb,var(--mint) 14%,var(--card)); border-color:color-mix(in srgb,var(--mint) 35%,transparent); }
+.fp-message[data-from=ai] { align-self:flex-start; }
+.fp-ui .fp-message>* { margin:0; color:inherit; }
+.fp-ui .fp-message>*+* { margin-top:10px; }
+.fp-ui .fp-message .fp-thinking { color:var(--muted); }
+.fp-message :is(h1,h2,h3,h4) { font-size:16px; font-weight:650; letter-spacing:normal; }
+.fp-message ul { list-style:disc; padding-left:20px; }
+.fp-message ol { list-style:decimal; padding-left:22px; }
+.fp-message li+li { margin-top:4px; }
+.fp-message a { color:var(--mint); text-decoration:underline; }
+.fp-message pre { overflow-x:auto; font-size:13px; }
+.fp-suggestions { display:grid; gap:10px; grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr)); }
+.fp-ui .fp-suggestions button { justify-content:start; text-align:left; gap:10px; font-size:14px; }
+.fp-suggestions svg { color:var(--mint); }
+.fp-ui .fp-composer { display:flex; gap:8px; padding:6px; border:1px solid var(--line); border-radius:22px; background:var(--card); }
+.fp-composer:focus-within { border-color:var(--mint); }
+.fp-ui .fp-composer input { flex:1; min-width:0; padding:0 12px; font-size:16px; outline:0; }
+.fp-composer input::placeholder { color:var(--muted); }
+.fp-ui .fp-composer button { width:46px; min-height:44px; margin:0 0 3px; flex:none; }
+.fp-ui .fp-disclaimer { text-align:center; font-size:12px; }
+@media(min-width:900px) {
+  .fp-chat { height:calc(100dvh - 196px); }
 }
 
 /* Shared sheet controls and compact list rows */
@@ -349,6 +371,22 @@
 .fp-auth form button[type=button] { color:var(--mint); font-weight:550; }
 .fp-switch-auth { margin-top:16px; gap:6px; justify-content:center; flex-wrap:wrap; color:var(--muted); font-size:14px; }
 .fp-switch-auth button { font-weight:650; }
+.fp-switch-auth a { color:var(--mint); font-weight:650; padding:12px; }
+/* Reset password and verify email reuse the entry hero at a smaller height. */
+.fp-entry .fp-intro .fp-auth-hero { min-height:170px; }
+.fp-auth-hero h1 { max-width:70%; }
+.fp-ui .fp-auth-hero>span { display:block; max-width:70%; margin-top:10px; font-size:15px; }
+.fp-ui .fp-auth .fp-code { text-align:center; font-size:26px; font-weight:600; letter-spacing:.35em; padding-left:calc(12px + .35em); }
+.fp-auth input.field-base:focus { background:var(--bg); }
+.fp-ui .fp-auth .field-helper-text { color:var(--muted); }
+.fp-ui .fp-auth .field-error-text { color:#a02c35; }
+.fp-shell:not(.light) .fp-auth .field-error-text { color:#fc8787; }
+.fp-auth-done { display:grid; justify-items:center; gap:12px; text-align:center; overflow-wrap:anywhere; }
+.fp-ui .fp-auth-done svg { width:44px; height:44px; color:var(--mint); }
+.fp-auth-done h3 { font-size:20px; font-weight:620; letter-spacing:-.5px; }
+.fp-ui .fp-auth-done p { margin:0; line-height:1.5; }
+.fp-auth-done b { color:var(--text); font-weight:600; }
+.fp-ui .fp-auth-done button { width:100%; min-height:50px; margin-top:8px; }
 .fp-profile-grid { align-items:start; margin-top:20px; }
 .fp-profile .fp-identity { padding:26px; overflow-wrap:anywhere; }
 .fp-identity img,.fp-identity>span { display:grid; place-items:center; width:68px; height:68px; border:2px solid #fff7; border-radius:50%; background:#194339; }

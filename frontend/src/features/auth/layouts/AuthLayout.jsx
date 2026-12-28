@@ -1,30 +1,32 @@
-import Typography from "@/shared/system/Typography";
+import { Moon, Sun } from "lucide-react";
+import { Link } from "react-router-dom";
+import { useTheme } from "../../../contexts/ThemeContext";
+import { Landscape } from "../../../shared/components/Landscape";
+import { Logo } from "../../../shared/components/Logo";
 
-export function AuthLayout({ title, subtitle, children, footer }) {
-  return (
-    <div className="bg-white dark:bg-gray-950 overflow-hidden">
-      {/* Content */}
-      <main className="">
-        <div className="w-full max-w-lg space-y-10">
-          {/* Title Section */}
-          <div className="text-center">
-            <Typography variant="h1" align="center">
-              {title}
-            </Typography>
-            {subtitle}
+export function AuthLayout({ title, subtitle, children }) {
+  const { theme, toggleTheme } = useTheme();
+  return <div className={`fp-shell fp-entry ${theme === "light" ? "light" : ""}`}>
+    <div className="fp-ui">
+      <header>
+        <div className="flex items-center gap-2 text-xl font-semibold"><Logo />FinPal</div>
+        <button aria-label="Switch theme" onClick={toggleTheme}>{theme === "light" ? <Moon /> : <Sun />}</button>
+      </header>
+      <main>
+        <div className="fp-intro">
+          <div className="hero fp-auth-hero">
+            <Landscape />
+            <h1>{title}</h1>
+            <span>{subtitle}</span>
           </div>
-
-          {/* Form Container */}
-          <div>{children}</div>
-
-          {/* Footer Section */}
-          {footer && (
-            <div className="text-sm text-center text-gray-400 dark:text-gray-500 tracking-widest">
-              {footer}
-            </div>
-          )}
         </div>
+        <section className="panel fp-auth-card">
+          <div className="fp-auth">
+            {children}
+            <div className="fp-switch-auth"><Link to="/">Back to sign in</Link></div>
+          </div>
+        </section>
       </main>
     </div>
-  );
+  </div>;
 }
