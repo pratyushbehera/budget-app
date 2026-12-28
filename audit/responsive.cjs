@@ -104,6 +104,8 @@ Object.assign(fixtures,{
   await page.locator(".hero [data-sky=sun]").waitFor();
   await page.getByText("1 pending group invite").waitFor();
   await capture("AppHome");
+  await page.locator(".panel").filter({hasText:"Bills & subscriptions"}).waitFor();
+  await page.locator(".panel").filter({hasText:"Payments to approve"}).waitFor();
   const gap=await page.evaluate(()=>{
     const box=text=>[...document.querySelectorAll(".panel")].find(el=>el.textContent.includes(text)).getBoundingClientRect();
     return [box("Payments to approve").top-box("Bills & subscriptions").bottom,box("pending group invite").top-box("Payments to approve").bottom];
