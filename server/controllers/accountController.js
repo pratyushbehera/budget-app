@@ -30,7 +30,7 @@ exports.create = async (req, res) => {
 exports.choose = async (req, res) => {
   const account = await Account.findOneAndUpdate(
     { userId: req.user.id, _id: req.params.id },
-    { $currentDate: { selectedAt: true } }, { new: true },
+    { $currentDate: { selectedAt: true } }, { returnDocument: 'after' },
   );
   if (!account) return res.status(404).json({ message: 'Account unavailable' });
   res.json({ account });
@@ -71,7 +71,7 @@ exports.history = async (req, res) => {
 exports.reverse = async (req, res) => {
   const filter = { userId: req.user.id, _id: req.params.id };
   const transfer = await Transfer.findOneAndUpdate(
-    { ...filter, reversedAt: null }, { $currentDate: { reversedAt: true } }, { new: true },
+    { ...filter, reversedAt: null }, { $currentDate: { reversedAt: true } }, { returnDocument: 'after' },
   ) || await Transfer.findOne(filter);
   if (!transfer) return res.status(404).json({ message: 'Transfer unavailable' });
   res.json({ transfer });
@@ -93,7 +93,7 @@ exports.update = async (req, res) => {
     update.$set.goal = { name: goal.name, targetPaise: goal.targetPaise, dueMonth: goal.dueMonth };
   }
   const account = await Account.findOneAndUpdate(
-    { userId: req.user.id, _id: req.params.id }, update, { new: true, runValidators: true },
+    { userId: req.user.id, _id: req.params.id }, update, { returnDocument: 'after', runValidators: true },
   );
   if (!account) return res.status(404).json({ message: 'Account unavailable' });
   res.json({ account });

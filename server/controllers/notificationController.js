@@ -21,7 +21,7 @@ exports.markAsRead = async (req, res) => {
     const notification = await Notification.findOneAndUpdate(
       { _id: id, recipient: req.user.id },
       { isRead: true },
-      { new: true },
+      { returnDocument: 'after' },
     );
 
     if (!notification) {
