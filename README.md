@@ -23,7 +23,7 @@ FinPal is a comprehensive personal finance application designed to help users tr
     *   "Needs vs Wants vs Savings" analysis (50/30/20 rule).
     *   Monthly spending trends.
 *   **AI Insights:** Powered by **Google Gemini** to provide actionable financial advice based on your spending patterns.
-*   **Offline Support (PWA):** Installable app that works offline and syncs when back online.
+*   **Installable App (PWA):** Installs on phone and desktop. Without a connection it shows an offline page. Viewing balances and recording transactions need a connection, and changes are not queued.
 
 ## Tech Stack
 
