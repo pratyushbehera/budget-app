@@ -7,7 +7,7 @@ export default function ChatWidget() {
 
   return (
     <div className="fixed bottom-8 right-24 z-20">
-      <Button size="icon-md" onClick={() => navigate("/ai-chat")}>
+      <Button size="icon-md" onClick={() => navigate("/chat")}>
         <Sparkles
           size={32}
           strokeWidth={1.5}

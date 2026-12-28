@@ -1,10 +1,11 @@
-import { useState } from "react";
-import { useParams, useNavigate } from "react-router-dom";
+import { useEffect, useState } from "react";
+import { useNavigate, useParams } from "react-router-dom";
 import { useForm } from "react-hook-form";
 import { yupResolver } from "@hookform/resolvers/yup";
 import * as yup from "yup";
 import { useResetPassword } from "../services/authApi";
 import { useToast } from "../contexts/ToastContext";
+import { AuthDone } from "../features/auth/components/AuthDone";
 import { AuthLayout } from "../features/auth/layouts/AuthLayout";
 import Button from "@/shared/system/Button";
 import Input from "@/shared/system/FormField/Input";
@@ -20,7 +21,7 @@ const resetPasswordSchema = yup.object().shape({
     .required("Please confirm your password"),
 });
 
-export default function ResetPasswordPage({ onNavigate }) {
+export default function ResetPasswordPage() {
   const { token } = useParams();
   const navigate = useNavigate();
   const { addToast } = useToast();
@@ -36,6 +37,12 @@ export default function ResetPasswordPage({ onNavigate }) {
 
   const resetPasswordMutation = useResetPassword();
 
+  useEffect(() => {
+    if (!success) return;
+    const timer = setTimeout(() => navigate("/"), 2500);
+    return () => clearTimeout(timer);
+  }, [success, navigate]);
+
   const onSubmit = async (data) => {
     try {
       await resetPasswordMutation.mutateAsync({
@@ -50,8 +57,6 @@ export default function ResetPasswordPage({ onNavigate }) {
         title: "Password Updated",
         message: "Your password has been reset successfully.",
       });
-
-      setTimeout(() => navigate("/login"), 2500);
     } catch (err) {
       if (err.status === 429) {
         addToast({
@@ -59,6 +64,7 @@ export default function ResetPasswordPage({ onNavigate }) {
           title: "Please wait",
           message: "You’ve requested too many password resets.",
         });
+        return;
       }
       addToast({
         type: "error",
@@ -72,20 +78,17 @@ export default function ResetPasswordPage({ onNavigate }) {
 
   return (
     <AuthLayout
-      title="Create New Key"
-      subtitle={
-        <div className="mt-2 text-lg font-medium tracking-tight text-gray-500">
-          Ensure your new password is secure
-        </div>
-      }
+      title={success ? "You’re all set" : "Create a new password"}
+      subtitle={success ? "Your new password is ready to use." : "Use at least 6 characters."}
     >
       {!success ? (
-        <form className="space-y-8" onSubmit={handleSubmit(onSubmit)}>
-          <div className="space-y-6">
+        <form onSubmit={handleSubmit(onSubmit)}>
+          <div>
             <Input
-              label="New Password"
+              label="New password"
               id="password"
               type="password"
+              autoComplete="new-password"
               required
               placeholder="••••••••"
               error={errors?.password?.message}
@@ -93,54 +96,27 @@ export default function ResetPasswordPage({ onNavigate }) {
             />
 
             <Input
-              label="Confirm New Key"
+              label="Confirm new password"
               id="confirmPassword"
               type="password"
+              autoComplete="new-password"
               required
               placeholder="••••••••"
               error={errors?.confirmPassword?.message}
               {...register("confirmPassword")}
             />
           </div>
-          <Button
-            type="submit"
-            size="lg"
-            className="w-full"
-            isLoading={resetPasswordMutation.isPending}
-          >
+
+          <Button type="submit" isLoading={resetPasswordMutation.isPending}>
             {resetPasswordMutation.isPending
               ? "Updating..."
-              : "Update Password"}
+              : "Update password"}
           </Button>
         </form>
       ) : (
-        <div className="space-y-8 py-4 animate-fade-in text-center">
-          <div className="bg-emerald-50 dark:bg-emerald-950/20 border border-emerald-100 dark:border-emerald-900/50 rounded-[2.5rem] p-8">
-            <div className="w-20 h-20 bg-emerald-500 rounded-2xl flex items-center justify-center mx-auto mb-6 shadow-xl shadow-emerald-500/20 rotate-3">
-              <span className="text-4xl text-white font-black">✓</span>
-            </div>
-            <h3 className="text-2xl font-black text-gray-900 dark:text-white tracking-tighter mb-2">
-              Password Restored
-            </h3>
-            <p className="text-gray-500 dark:text-gray-400 font-medium">
-              Your security credentials have been updated.
-            </p>
-            <div className="mt-6 flex items-center justify-center gap-2">
-              <div className="w-2 h-2 bg-emerald-500 rounded-full animate-bounce"></div>
-              <span className="text-xs font-black uppercase tracking-widest text-emerald-600">
-                Redirecting to login...
-              </span>
-            </div>
-          </div>
-
-          <button
-            type="button"
-            onClick={() => onNavigate("login")}
-            className="text-primary-500 font-black hover:underline underline-offset-4"
-          >
-            Go to Sign In
-          </button>
-        </div>
+        <AuthDone title="Password updated">
+          <p>Taking you to sign in…</p>
+        </AuthDone>
       )}
     </AuthLayout>
   );

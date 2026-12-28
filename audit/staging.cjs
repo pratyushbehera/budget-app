@@ -84,7 +84,7 @@ module.exports = async ({app,server,dir,express}) => {
     await button('Hide amounts').click();
     assert.equal(await text('₹12,345').count(),0);
     await button('Hide amounts').click();
-    for(const [route,title] of [['transactions','Activity'],['groups','Money Groups'],['plan','Budget Plan'],['profile','Settings'],['ai-chat','FinPal AI'],['categories','Categories']]) {
+    for(const [route,title] of [['transactions','Activity'],['groups','Money Groups'],['plan','Budget Plan'],['profile','Settings'],['chat','FinPal AI'],['categories','Categories']]) {
       await page.goto(origin+'/'+route);
       await text(title).waitFor();
       await page.evaluate(()=>document.fonts.ready);
@@ -113,7 +113,7 @@ module.exports = async ({app,server,dir,express}) => {
         release();
         await page.getByRole('switch',{name:'Dark mode'}).click();
       }
-      if (route==='ai-chat') {
+      if (route==='chat') {
         const dock=await page.locator('nav[aria-label=Main]').boundingBox();
         const input=await page.getByPlaceholder('Ask anything about your budget...').boundingBox();
         assert.ok(input.y+input.height<=dock.y,'Chat composer must clear mobile navigation');

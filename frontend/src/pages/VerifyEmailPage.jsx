@@ -14,7 +14,9 @@ export default function VerifyEmailPage() {
   const dispatch = useDispatch();
   const { addToast } = useToast();
 
-  const [email, setEmail] = useState(location.state?.email || "");
+  const knownEmail = location.state?.email || "";
+  const codeRequested = Boolean(location.state?.codeRequested);
+  const [email, setEmail] = useState(knownEmail);
   const [otp, setOtp] = useState("");
 
   const verifyMutation = useVerifyEmail();
@@ -25,15 +27,16 @@ export default function VerifyEmailPage() {
 
   /**
    * Auto-send OTP once when page loads
-   * (for direct navigation / refresh / login redirect)
+   * (only for the address carried over from login, never one being typed.
+   * Sign-up has already sent a code, and a second one would cancel it.)
    */
   useEffect(() => {
-    if (!email || hasAutoSentRef.current) return;
+    if (!knownEmail || codeRequested || hasAutoSentRef.current) return;
 
     hasAutoSentRef.current = true;
 
     resendMutation
-      .mutateAsync(email)
+      .mutateAsync(knownEmail)
       .then(() => {
         addToast({
           type: "info",
@@ -48,9 +51,16 @@ export default function VerifyEmailPage() {
             title: "Please wait",
             message: "OTP was sent recently. Try again shortly.",
           });
+          return;
         }
+        addToast({
+          type: "error",
+          title: "Code not sent",
+          message: err.message || "Could not send the code. Try again later.",
+          autoHide: false,
+        });
       });
-  }, [email, addToast, resendMutation]);
+  }, [knownEmail, codeRequested, addToast, resendMutation]);
 
   const handleVerify = async (e) => {
     e.preventDefault();
@@ -120,59 +130,57 @@ export default function VerifyEmailPage() {
       addToast({
         type: "error",
         title: "Failed",
-        message: "Could not resend OTP. Try again later.",
+        message: err.message || "Could not resend OTP. Try again later.",
       });
     }
   };
 
   return (
     <AuthLayout
-      title="Verify Identity"
-      subtitle="Enter the 6-digit code sent to your mail"
+      title="Verify your email"
+      subtitle="Enter the 6-digit code we sent you."
     >
-      <form onSubmit={handleVerify} className="space-y-10 py-2">
-        <Input
-          label="Email"
-          id="email"
-          type="email"
-          autoComplete="email"
-          placeholder="name@email.com"
-          required
-          value={email}
-          onChange={(e) => setEmail(e.target.value)}
-        />
+      <form onSubmit={handleVerify}>
+        <div>
+          <Input
+            label="Email"
+            id="email"
+            type="email"
+            autoComplete="email"
+            placeholder="name@email.com"
+            required
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+          />
 
-        <Input
-          label="One-Time Passcode"
-          id="otp"
-          value={otp}
-          onChange={(e) => setOtp(e.target.value)}
-          className="text-center tracking-[0.5em] text-3xl py-6 placeholder:tracking-[0.5em] placeholder:font-large placeholder:text-3xl"
-          placeholder="000000"
-          maxLength={6}
-          required
-          helperText="Didn't receive it? Check your spam folder or request a new
-              one below."
-        />
-
-        <div className="space-y-4">
-          <Button
-            type="submit"
-            isLoading={verifyMutation.isPending}
-            className="w-full "
-          >
-            {verifyMutation.isPending ? "Validating..." : "Confirm Access"}
-          </Button>
-
-          <Button
-            variant="ghost"
-            onClick={handleResend}
-            isLoading={resendMutation.isPending}
-            className="w-full border"
-          >
-            {resendMutation.isPending ? "Resending..." : "New Code Required"}
-          </Button>
+          <Input
+            label="Verification code"
+            id="otp"
+            value={otp}
+            onChange={(e) => setOtp(e.target.value.replace(/\D/g, "").slice(0, 6))}
+            className="fp-code"
+            placeholder="000000"
+            inputMode="numeric"
+            autoComplete="one-time-code"
+            pattern="[0-9]{6}"
+            title="Enter all 6 digits"
+            required
+            helperText="The code works for 10 minutes. If it hasn’t arrived, check your spam folder."
+          />
         </div>
+
+        <Button type="submit" isLoading={verifyMutation.isPending}>
+          {verifyMutation.isPending ? "Checking..." : "Verify email"}
+        </Button>
+
+        <button
+          type="button"
+          className="secondary"
+          onClick={handleResend}
+          disabled={!email || resendMutation.isPending}
+        >
+          {resendMutation.isPending ? "Sending..." : "Send a new code"}
+        </button>
       </form>
     </AuthLayout>
   );

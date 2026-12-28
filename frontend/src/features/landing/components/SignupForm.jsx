@@ -46,15 +46,18 @@ export default function SignupForm() {
         password: data.password,
       };
 
-      await registerMutation.mutateAsync(registerData);
+      const result = await registerMutation.mutateAsync(registerData);
 
       addToast({
-        type: "success",
-        title: "Account Created Successfully!",
-        message: "You can now login with your credentials.",
+        type: result.emailSent === false ? "warning" : "success",
+        title: "Account created",
+        message: result.message || "Enter the code we sent to your email.",
+        autoHide: result.emailSent !== false,
       });
 
-      navigate("/login");
+      navigate("/verify-email", {
+        state: { email: data.email, codeRequested: true },
+      });
     } catch (err) {
       addToast({
         type: "error",
