@@ -194,7 +194,17 @@ async function run() {
     const Notification = require("../server/models/Notification");
     await jobs.runDailyReminder(new Date("2024-03-14T10:00:00Z"));
     assert.equal(await Notification.countDocuments({recipient:a.id,type:"Reminder"}),0);
-    await jobs.runWeeklyInsight(new Date("2024-03-14T10:00:00Z"));
+    // A run delayed past midnight in India still checks the day it was scheduled for.
+    await jobs.runDailyReminder(new Date("2024-03-14T18:53:00Z"));
+    assert.equal(await Notification.countDocuments({recipient:a.id,type:"Reminder"}),0);
+    await jobs.runDailyReminder(new Date("2024-03-15T18:53:00Z"));
+    const late = await Notification.findOne({jobKey:"daily:"+a.id+":2024-03-15"});
+    assert.match(late.message,/yesterday/);
+    await jobs.runDailyReminder(new Date("2024-03-15T14:17:00Z"));
+    assert.equal(await Notification.countDocuments({recipient:a.id,type:"Reminder"}),1);
+    const week = new Date("2024-03-14T10:00:00Z");
+    assert.ok((await jobs.runWeeklyInsight(week)).insights>=1);
+    assert.equal((await jobs.runWeeklyInsight(week)).insights,0);
     assert.match((await Notification.findOne({recipient:a.id,type:"Insight"})).message,/₹21\.00/);
     console.log("PASS real app export, private API headers and notification accounting");
     await require('./bills.cjs')({server,alex,riya,a,category});

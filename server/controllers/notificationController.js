@@ -60,8 +60,8 @@ exports.triggerDailyReminder = async (req, res) => {
 
 exports.triggerWeeklyInsight = async (req, res) => {
   try {
-    await runWeeklyInsight();
-    res.json({ message: 'Weekly insight job executed' });
+    const counts = await runWeeklyInsight();
+    res.json({ ok:true, job:'weekly', ...counts });
   } catch (err) {
     reportError('Weekly insight error:', err);
     res.status(500).json({ message: err.message });

@@ -1,17 +1,24 @@
 name: Weekly Insight Cron
-
 on:
   schedule:
-    # Runs at 09:00 UTC every Monday
-    - cron: '0 9 * * 1' # Runs at 09:00 UTC (14:30 IST) every Monday - Refreshed
+    - cron: "0 9 * * 1"
   workflow_dispatch:
-
+permissions:
+  contents: read
+concurrency:
+  group: finpal-weekly
+  cancel-in-progress: false
 jobs:
-  weekly-insight:
+  trigger:
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
+    timeout-minutes: 4
     steps:
-      - name: Call Weekly Insight API
-        run: |
-          curl --fail-with-body -X POST "${{ secrets.BACKEND_URL }}/api/notifications/cron/weekly-insight" \
-          -H "Content-Type: application/json" \
-          -H "x-cron-secret: ${{ secrets.CRON_SECRET }}"
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - name: Run weekly job and verify completion
+        env:
+          BACKEND_URL: ${{ secrets.BACKEND_URL }}
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+        run: node audit/trigger-job.cjs weekly
