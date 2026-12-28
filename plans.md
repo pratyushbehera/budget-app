@@ -1,6 +1,6 @@
 # FinPal roadmap
 
-**In review · Phase 14** — Built on `claude/project-thread-08b4lu`. Not merged or deployed. Phases 15–18 are suggestions in priority order. A phase number does not imply release approval.
+**Merged · Phase 14** — In main since [PR 36](https://github.com/pratyushbehera/budget-app/pull/36). Phases 15–18 are suggestions in priority order. A phase number does not imply release approval.
 
 ## Starting point on main
 

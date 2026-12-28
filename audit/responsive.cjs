@@ -13,6 +13,14 @@ const fixtures = {
   "/api/categories":[{_id:"000000000000000000000005",name:"Dinner",type:"Expense",group:"Wants"}],
   "/api/groups":[group],
   ["/api/groups/"+group._id]:group,
+  ["/api/groups/"+group._id+"/activity"]:[
+    {_id:"a1",type:"transaction",actorId:users[0],data:{amount:1500},createdAt:"2026-09-04T10:00:00Z"},
+    {_id:"a2",type:"invite",actorId:users[1],data:{email:"a.very.long.address.for.wrapping@example.test"},createdAt:"2026-09-03T10:00:00Z"},
+    {_id:"a3",type:"settle",actorId:null,data:{amount:300.5},createdAt:"2026-09-02T10:00:00Z"}],
+  "/api/notifications":[
+    {_id:"n1",type:"Reminder",title:"Rent is due",message:"₹18,000 due tomorrow",isRead:false,createdAt:"2026-09-04T10:00:00Z"},
+    {_id:"n2",type:"Group",title:"Expense added",message:"Rahul added ₹1,500 to Goa Trip",isRead:false,createdAt:"2026-09-03T10:00:00Z"},
+    {_id:"n3",type:"Insight",title:"Weekly insight",message:"You spent ₹850 on eating out",isRead:true,createdAt:"2026-09-02T10:00:00Z"}],
   ["/api/groups/"+group._id+"/summary"]:{rawBalances:{},settlements:[],totalPaid:[]}
 };
 const assert = require("node:assert/strict");
@@ -45,6 +53,8 @@ Object.assign(fixtures,{
     const req=route.request(), url=new URL(req.url());
     if(url.origin!==origin)return route.abort();
     if(!url.pathname.startsWith("/api/"))return route.continue();
+    const read=/^\/api\/notifications\/(?:(n\d)\/read|read-all)$/.exec(url.pathname);
+    if(read)for(const item of fixtures["/api/notifications"])if(!read[1]||item._id===read[1])item.isRead=true;
     if(req.method()==="POST")writes.push(req.postDataJSON());
     return route.fulfill({json:fixtures[url.pathname]||[]});
   });
@@ -60,10 +70,14 @@ Object.assign(fixtures,{
   await click("Switch theme");
   await capture("AppLight");
   await click("Switch theme");
-  for(const width of [320,360,430,768,900,1280]){
+  for(const width of [320,360,430,768,900,1200,1201,1280]){
     await page.setViewportSize({width,height:800});
     const dock=await page.locator("nav[aria-label=Main]").boundingBox();
     assert.equal(dock.y<100,width>=900);
+    const actions=await page.locator(".fp-header-actions").boundingBox();
+    assert.ok(actions.x>=0&&actions.x+actions.width<=width,"Header actions leave the screen at "+width);
+    if(width>=900)assert.ok(actions.x>=dock.x+dock.width,"Header actions overlap navigation at "+width);
+    assert.ok(await page.locator(".fp-header h1").evaluate(el=>el.scrollWidth<=el.clientWidth),"Name truncated at "+width);
     await capture("App"+width);
   }
   await click("Add");
@@ -77,6 +91,17 @@ Object.assign(fixtures,{
   assert.equal(writes[0].amount,450);
   await page.getByText("Transaction saved", {exact:true}).first().waitFor({state:"hidden",timeout:15000});
   await click("Menu");
+  assert.equal(await page.getByRole("dialog").getByText("Notifications").count(),0);
+  await click("Close");
+  const badge=page.locator(".fp-badge");
+  assert.match(await badge.innerText(),/^2/);
+  await click("Notifications");
+  await page.getByRole("dialog",{name:"Notifications"}).getByText("Rent is due").waitFor();
+  await capture("AppNotifications");
+  await click("Mark as read: Rent is due");
+  await page.waitForFunction(()=>/^1/.test(document.querySelector(".fp-badge")?.textContent));
+  await click("Mark all as read");
+  await badge.waitFor({state:"detached"});
   await click("Close");
   await click("Activity");
   await page.getByPlaceholder("Search history...").waitFor();
@@ -87,8 +112,17 @@ Object.assign(fixtures,{
   await click("Groups");
   await page.getByText("Money Groups").waitFor();
   await capture("AppGroups");
+  await click("Joined");
+  await page.getByText("You haven't joined any groups yet.").waitFor();
+  await click("Switch theme");
+  await capture("AppGroupsJoined");
+  await click("Switch theme");
   await page.goto(origin+"/groups/"+group._id);
   await page.getByText("Goa Trip",{exact:true}).first().waitFor();
+  await page.getByText("Group history",{exact:true}).click();
+  await page.getByText("You added an expense of ₹1,500").waitFor();
+  await page.getByText("Former member settled ₹300.5").scrollIntoViewIfNeeded();
+  await capture("AppGroupHistory");
   await click("Add");
   await page.locator("#amount").fill("100");
   await page.locator("select[name=paidBy]").selectOption(users[1]._id);

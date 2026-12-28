@@ -101,25 +101,20 @@ const GroupsPage = () => {
 
       {/* Main Content Sections */}
       <div className="space-y-5">
-        <div className="flex items-center justify-between">
-          <Tab
-            active={activeTab}
-            onChange={setActiveTab}
-            tabs={[
-              { label: "My Groups", value: "owner" },
-              { label: "Joined", value: "member" },
-            ]}
-          />
-        </div>
+        <Tab
+          label="Groups to show"
+          active={activeTab}
+          onChange={setActiveTab}
+          tabs={[
+            { label: "My groups", value: "owner" },
+            { label: "Joined", value: "member" },
+          ]}
+        />
 
         <section className="animate-fade-in">
           {activeTab === "owner" ? (
             createdGroups.length === 0 ? (
-              <div className="flex flex-col items-center justify-center p-7 bg-gray-50 dark:bg-gray-900/20 rounded-[3rem] border-2 border-dashed border-gray-200 dark:border-gray-800 text-center">
-                <p className="text-xl font-bold text-gray-400">
-                  You haven&apos;t created any groups yet.
-                </p>
-              </div>
+              <div className="fp-ui"><div className="panel"><p>You haven&apos;t created any groups yet.</p></div></div>
             ) : (
               <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-8">
                 {createdGroups.map((g) => (
@@ -128,11 +123,7 @@ const GroupsPage = () => {
               </div>
             )
           ) : memberGroups.length === 0 ? (
-            <div className="flex flex-col items-center justify-center p-7 bg-gray-50 dark:bg-gray-900/20 rounded-[3rem] border-2 border-dashed border-gray-200 dark:border-gray-800 text-center">
-              <p className="text-xl font-bold text-gray-400">
-                You haven&apos;t joined any groups yet.
-              </p>
-            </div>
+            <div className="fp-ui"><div className="panel"><p>You haven&apos;t joined any groups yet.</p></div></div>
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-8">
               {memberGroups.map((g) => (

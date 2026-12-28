@@ -118,9 +118,7 @@
 .fp-ui .brand{position:absolute;top:40px;display:flex;gap:10px;align-items:center;font-weight:700;letter-spacing:-1px;font-size:24px}
 .fp-ui .brand svg{color:var(--mint);width:30px;height:30px}
 .fp-ui>header.fp-header{margin-bottom:28px}
-.fp-ui>header.fp-header>button{position:absolute;top:34px;right:5vw}
-.fp-ui>header.fp-header>button[aria-label="Hide amounts"]{right:calc(5vw + 52px)}
-.fp-ui>header.fp-header>button:first-of-type{right:calc(5vw + 104px)}
+.fp-ui>header.fp-header>.fp-header-actions{position:absolute;top:34px;right:5vw;gap:4px}
 .fp-ui>header.fp-header h1{font-size:35px;letter-spacing:-1.4px}
 .fp-ui>header.fp-header small{font-size:12px}
 .fp-ui nav{position:absolute;top:24px;bottom:auto;width:min(54vw,600px);padding:6px}
@@ -154,15 +152,19 @@
 .fp-main{max-width:680px;margin:auto}
 .fp-ui nav{z-index:35}
 .fp-ui .fp-header small{text-transform:uppercase}
-.fp-ui .fp-header>div{min-width:0;max-width:calc(100% - 132px)}
+.fp-ui .fp-header>div{flex:1;min-width:0}
+.fp-ui .fp-header>.fp-header-actions{display:flex;flex:none;margin:0}
+.fp-ui .fp-bell{position:relative}
+.fp-ui .fp-badge{position:absolute;top:3px;right:1px;min-width:18px;height:18px;padding:0 4px;display:grid;place-items:center;border-radius:9px;background:var(--mint);color:var(--bg);font-size:11px;font-weight:700}
+.fp-ui .fp-notice .icon{align-self:start}
+.fp-ui .fp-notice small{overflow-wrap:anywhere}
+.fp-ui .fp-notice button{width:44px;flex:none}
+.fp-ui .fp-notice[data-unread=false]{font-weight:400}
+.fp-ui .fp-notice[data-unread=false] .icon{opacity:.6}
 .fp-header h1,.fp-ui .accounts span,.fp-ui .accounts strong{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .fp-ui .fp-header button{flex-shrink:0}
 .fp-ui .mobile-brand{display:flex;align-items:center;gap:8px;font-size:20px}
 .fp-ui .mobile-brand svg{color:var(--mint)}
-.fp-ui .fp-notifications{display:flex;justify-content:space-between;align-items:center}
-.fp-ui .fp-notifications button{width:auto;min-width:44px}
-.fp-ui .fp-notifications .relative>.absolute{max-width:min(310px,calc(100vw - 52px));max-height:45dvh;overflow:auto}
-.fp-ui dialog:has(.fp-notifications){min-height:min(550px,95dvh)}
 .fp-ui .row{overflow-wrap:anywhere}
 .fp-ui .hero strong{overflow-wrap:anywhere}
 .fp-ui .accounts button{grid-template-columns:minmax(0,1fr)}
@@ -191,7 +193,6 @@
 .fp-main{max-width:1220px}
 .fp-ui .mobile-brand{display:none}
 .fp-ui>header.fp-header:has(.mobile-brand){margin:0}
-.fp-ui>header.fp-header>button[aria-label=Menu]{right:calc(5vw + 104px)}
 .fp-ui .home{grid-template-columns:minmax(0,1.1fr) minmax(0,1fr)}
 }
 @media(max-width:899px){
@@ -389,3 +390,7 @@
   .fp-entry .fp-intro .hero { padding:38px; }
   .fp-toasts { justify-items:end; right:24px; }
 }
+
+/* Four header actions need the room on phones and beside the desktop navigation. */
+@media(max-width:480px) { .fp-ui .fp-welcome .fp-mark { display:none; } }
+@media(min-width:900px) and (max-width:1200px) { .fp-ui nav { left:46%; } }

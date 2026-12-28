@@ -6,7 +6,8 @@ import { useSelector } from "react-redux";
 import { useTheme } from "../../contexts/ThemeContext";
 import { useAuth } from "../../contexts/AuthContext";
 import { AddTransaction } from "../../features/transactions/components/AddTransaction";
-import { NotificationPopover } from "../../features/notifications/components/NotificationPopover";
+import { NotificationBell } from "../../features/notifications/components/NotificationBell";
+import { NotificationSheet } from "../../features/notifications/components/NotificationSheet";
 import { Sheet } from "../../shared/components/Sheet";
 import { formatMonthYear } from "../../shared/utils/formatDate";
 import "../../styles/finance.css";
@@ -52,11 +53,14 @@ export default function ProtectedLayout() {
               <small>{dateMode === "month" ? formatMonthYear(selectedMonth) : selectedMonth}</small>
               <h1>Hi, {user?.firstName || "there"}</h1>
             </div></div> : <strong className="mobile-brand"><Logo />FinPal</strong>}</div>
-            <button aria-label="Menu" onClick={() => setSheet("menu")}><Menu /></button>
-            {home && <button aria-label="Hide amounts" aria-pressed={hidden} onClick={() => setHidden(!hidden)}>
-              {hidden ? <EyeOff /> : <Eye />}
-            </button>}
-            <button aria-label="Switch theme" onClick={toggleTheme}>{theme === "light" ? <Moon /> : <Sun />}</button>
+            <div className="fp-header-actions">
+              <button aria-label="Menu" onClick={() => setSheet("menu")}><Menu /></button>
+              <NotificationBell onClick={() => setSheet("notifications")} />
+              {home && <button aria-label="Hide amounts" aria-pressed={hidden} onClick={() => setHidden(!hidden)}>
+                {hidden ? <EyeOff /> : <Eye />}
+              </button>}
+              <button aria-label="Switch theme" onClick={toggleTheme}>{theme === "light" ? <Moon /> : <Sun />}</button>
+            </div>
           </header>
         </div>
         {offline && <p role="status" className="p-3 text-center">Offline · Balances may be out of date. Reconnect to save changes.</p>}
@@ -74,8 +78,8 @@ export default function ProtectedLayout() {
         </nav>
       </div>
       {sheet === "add" && <AddTransaction groupId={group?.params.groupId} onClose={close} />}
+      {sheet === "notifications" && <NotificationSheet onClose={close} />}
       {sheet === "menu" && <Sheet title="FinPal" onClose={close}>
-        <div className="fp-notifications"><span>Notifications</span><NotificationPopover /></div>
         {[["Profile", "/profile"], ["Categories", "/categories"], ["AI chat", "/ai-chat"]].map(([title, path]) =>
           <button key={path} className="row" onClick={() => { close(); navigate(path); }}>{title}</button>,
         )}

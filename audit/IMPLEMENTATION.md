@@ -1,6 +1,6 @@
 # Responsive app
 
-The signed-in app uses the same routes and data on phone and desktop. Home shows budget, recent activity and accounts. Expand analytics for detail. Open a transaction in Activity for available actions. Use Add inside a group to preselect it. Only the payer can choose their private account. Profile, notifications and categories remain in the menu.
+The signed-in app uses the same routes and data on phone and desktop. Home shows budget, recent activity and accounts. Expand analytics for detail. Open a transaction in Activity for available actions. Use Add inside a group to preselect it. Only the payer can choose their private account. Notifications open from the bell in the header, which shows the unread count. Profile and categories remain in the menu.
 
 The design directory is a reference. Run the frontend and server for actual use. Follow the root README for configuration and the Phase 2 guide for account setup. See the account and savings guide below for transfers.
 
