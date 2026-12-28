@@ -24,6 +24,7 @@ FinPal is a comprehensive personal finance application designed to help users tr
     *   Monthly spending trends.
 *   **AI Insights:** Powered by **Google Gemini** to provide actionable financial advice based on your spending patterns.
 *   **Installable App (PWA):** Installs on phone and desktop. Without a connection it shows an offline page. Viewing balances and recording transactions need a connection, and changes are not queued.
+*   **Notifications:** Reminders, weekly insights and group updates appear under the bell, where you can remove them for good. Turn on "Notify me on this device" there to get them on your phone or desktop too. iPhone and iPad need FinPal on the Home Screen.
 
 ## Tech Stack
 
@@ -53,6 +54,9 @@ FinPal is a comprehensive personal finance application designed to help users tr
     CRON_SECRET="unique_random_scheduler_secret"
     PORT=5001
     FRONTEND_URL="http://localhost:5173"
+    # Optional. Turns on device notifications. Create a pair once with: npx web-push generate-vapid-keys
+    VAPID_PUBLIC_KEY=""
+    VAPID_PRIVATE_KEY=""
     ```
 4.  Run the development server:
     ```bash

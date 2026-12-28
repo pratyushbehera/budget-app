@@ -65,7 +65,7 @@ Object.assign(fixtures,{
   await page.addInitScript(()=>{localStorage.setItem("auth-token","test");localStorage.setItem("app-theme","dark");});
   const errors=[];
   page.on("pageerror",e=>{console.error(e.message);errors.push(e.message)});
-  const writes=[],changes=[];
+  const writes=[],changes=[],removed=[];
   let review=null;
   await page.route("**/*",route=>{
     const req=route.request(), url=new URL(req.url());
@@ -73,6 +73,13 @@ Object.assign(fixtures,{
     if(!url.pathname.startsWith("/api/"))return route.continue();
     const read=/^\/api\/notifications\/(?:(n\d)\/read|read-all)$/.exec(url.pathname);
     if(read)for(const item of fixtures["/api/notifications"])if(!read[1]||item._id===read[1])item.isRead=true;
+    if(url.pathname==="/api/v1/push")return route.fulfill({json:{publicKey:null}});
+    if(req.method()==="DELETE"&&url.pathname.startsWith("/api/notifications")){
+      const id=url.pathname.split("/")[3];
+      removed.push(id||url.searchParams.get("until"));
+      fixtures["/api/notifications"]=fixtures["/api/notifications"].filter(item=>id&&item._id!==id);
+      return route.fulfill({json:{}});
+    }
     if(url.pathname==="/api/groups/invites/accept"){
       const {groupId,reject}=req.postDataJSON();
       assert.deepEqual([groupId,reject],[invite._id,true]);
@@ -97,6 +104,8 @@ Object.assign(fixtures,{
   await page.locator(".hero [data-sky=sun]").waitFor();
   await page.getByText("1 pending group invite").waitFor();
   await capture("AppHome");
+  await page.locator(".panel").filter({hasText:"Bills & subscriptions"}).waitFor();
+  await page.locator(".panel").filter({hasText:"Payments to approve"}).waitFor();
   const gap=await page.evaluate(()=>{
     const box=text=>[...document.querySelectorAll(".panel")].find(el=>el.textContent.includes(text)).getBoundingClientRect();
     return [box("Payments to approve").top-box("Bills & subscriptions").bottom,box("pending group invite").top-box("Payments to approve").bottom];
@@ -149,8 +158,18 @@ Object.assign(fixtures,{
   await capture("AppNotifications");
   await click("Mark as read: Rent is due");
   await page.waitForFunction(()=>/^1/.test(document.querySelector(".fp-badge")?.textContent));
-  await click("Mark all as read");
+  await click("Mark all read");
   await badge.waitFor({state:"detached"});
+  await click("Remove: Rent is due");
+  await page.getByText("Rent is due").waitFor({state:"detached"});
+  await click("Clear all");
+  await capture("AppNotificationsClear");
+  await click("Cancel");
+  await page.getByText("Expense added").waitFor();
+  await click("Clear all");
+  await click("Clear all");
+  await page.getByText("You’re all caught up.").waitFor();
+  assert.deepEqual(removed,["n1","2026-09-03T10:00:00Z"]);
   await click("Close");
   await click("Activity");
   await page.getByPlaceholder("Search history...").waitFor();

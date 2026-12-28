@@ -6,6 +6,8 @@ const {
   getNotifications,
   markAsRead,
   markAllAsRead,
+  removeNotification,
+  removeNotifications,
   triggerDailyReminder,
   triggerWeeklyInsight,
 } = require('../controllers/notificationController');
@@ -14,6 +16,8 @@ const {
 router.get('/', protect, getNotifications);
 router.put('/:id/read', protect, markAsRead);
 router.put('/read-all', protect, markAllAsRead);
+router.delete('/', protect, removeNotifications);
+router.delete('/:id', protect, removeNotification);
 
 // Cron routes (Protected by CRON_SECRET)
 router.post('/cron/daily-reminder', cronAuth, triggerDailyReminder);

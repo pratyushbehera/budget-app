@@ -1,5 +1,30 @@
 // Only same-origin document navigations get a fallback. No financial data is cached.
+self.addEventListener("install", () => self.skipWaiting());
 self.addEventListener("activate", event => event.waitUntil(self.clients.claim()));
+
+const windows = () => self.clients.matchAll({ type: "window", includeUncontrolled: true });
+
+self.addEventListener("push", event => {
+  const note = event.data?.json() || {};
+  event.waitUntil(Promise.all([
+    self.registration.showNotification(note.title || "FinPal", {
+      body: note.body, tag: note.id, icon: "/icon-192x192.png", data: { path: note.path },
+    }),
+    windows().then(list => list.forEach(client => client.postMessage({ type: "notified" }))),
+  ]));
+});
+
+// Reuse an open window without reloading it, so a half-typed entry elsewhere in the app survives.
+self.addEventListener("notificationclick", event => {
+  event.notification.close();
+  const path = event.notification.data?.path || "/dashboard";
+  event.waitUntil(windows().then(([client]) => {
+    if (!client) return self.clients.openWindow(path);
+    client.postMessage({ type: "open", path });
+    return client.focus();
+  }));
+});
+
 self.addEventListener("fetch", event => {
   const request = event.request;
   const url = new URL(request.url);

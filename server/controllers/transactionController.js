@@ -1,4 +1,5 @@
 const reportError = require('../utils/reportError');
+const { notify } = require('../utils/notify');
 const { validDate, validEntry, ownCategory } = require('../utils/entryValidation');
 const { postingFor } = require('../utils/accountLedger');
 const { personalTransactions } = require('../utils/personalTransactions');
@@ -155,7 +156,6 @@ exports.deleteTransaction = async (req, res) => {
       try {
         const group = await Group.findById(transaction.groupId);
         if (group) {
-          const Notification = require('../models/Notification');
           const notifications = group.members
             .filter((m) => m.userId?.toString() !== req.user.id)
             .map((m) => ({
@@ -166,9 +166,7 @@ exports.deleteTransaction = async (req, res) => {
               relatedId: transaction.groupId,
             }));
 
-          if (notifications.length > 0) {
-            await Notification.insertMany(notifications);
-          }
+          await notify(notifications);
         }
       } catch (notifyErr) {
         reportError('Delete notification error:', notifyErr);
@@ -305,7 +303,6 @@ exports.editTransaction = async (req, res) => {
         }
 
         if (membersToNotify.length > 0) {
-          const Notification = require('../models/Notification');
           const notifications = membersToNotify
             .filter((m) => m.userId?.toString() !== req.user.id)
             .map((m) => ({
@@ -316,9 +313,7 @@ exports.editTransaction = async (req, res) => {
               relatedId: activityGroupId,
             }));
 
-          if (notifications.length > 0) {
-            await Notification.insertMany(notifications);
-          }
+          await notify(notifications);
         }
       } catch (notifyErr) {
         reportError('Edit notification error:', notifyErr);

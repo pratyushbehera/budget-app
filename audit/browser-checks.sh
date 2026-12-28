@@ -13,3 +13,4 @@ CHECK_BROWSER=1 node ../audit/accounts.integration.cjs
 node ../audit/responsive.cjs
 node ../audit/mobile.cjs
 node ../audit/offline.cjs
+node ../audit/notifications-browser.cjs

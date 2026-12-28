@@ -8,6 +8,8 @@ import { useAuth } from "../../contexts/AuthContext";
 import { AddTransaction } from "../../features/transactions/components/AddTransaction";
 import { NotificationBell } from "../../features/notifications/components/NotificationBell";
 import { NotificationSheet } from "../../features/notifications/components/NotificationSheet";
+import { useDeviceMessages } from "../../features/notifications/hooks/useDeviceMessages";
+import { forgetDevice } from "../../services/pushApi";
 import { Sheet } from "../../shared/components/Sheet";
 import { formatMonthYear } from "../../shared/utils/formatDate";
 import "../../styles/finance.css";
@@ -36,6 +38,7 @@ export default function ProtectedLayout() {
       window.removeEventListener("offline", update);
     };
   }, []);
+  useDeviceMessages();
   const home = pathname === "/dashboard";
   const close = () => setSheet(null);
   useEffect(() => {
@@ -83,7 +86,7 @@ export default function ProtectedLayout() {
         {[["Profile", "/profile"], ["Categories", "/categories"], ["AI chat", "/ai-chat"]].map(([title, path]) =>
           <button key={path} className="row" onClick={() => { close(); navigate(path); }}>{title}</button>,
         )}
-        <button className="row" onClick={() => { logout(); navigate("/", { replace: true }); }}>Log out</button>
+        <button className="row" onClick={() => { forgetDevice().catch(() => {}); logout(); navigate("/", { replace: true }); }}>Log out</button>
       </Sheet>}
     </div>
   );

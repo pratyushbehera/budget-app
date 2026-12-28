@@ -21,7 +21,7 @@ Home → Bills & subscriptions shows scheduled expenses still unpaid for the sel
 
 Choose Add to transactions on a bill to confirm its amount and payment date and record it, including before its due date. This settles the same recurringRuleId plus dueDate item that Home approves, so a bill recorded in one place leaves the other and the recurring job does not raise it again. Deploy the backend before the frontend, because the button needs POST /api/v1/bills/:id/record.
 
-Recurring processing advances at most 12 overdue occurrences per rule per run. Pending items require approval before posting. Active expense rules generate in-app notifications for tomorrow and today in India time, once per due date and reminder stage. Daily reminders are separate and target users without a personal transaction that day. Weekly insights are written once per user and end date. No bank debit, push, email or SMS is initiated.
+Recurring processing advances at most 12 overdue occurrences per rule per run. Pending items require approval before posting. Active expense rules generate in-app notifications for tomorrow and today in India time, once per due date and reminder stage. Daily reminders are separate and target users without a personal transaction that day. Weekly insights are written once per user and end date. New reminders and insights are also sent to devices whose owner turned on device notifications, if the server has VAPID keys. Deleting a reminder also stops a retry of the same job from recreating it for three days. No bank debit, email or SMS is initiated.
 
 ## Local checks
 

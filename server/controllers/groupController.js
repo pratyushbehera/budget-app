@@ -1,5 +1,6 @@
 const { isObjectIdOrHexString } = require('mongoose');
 const reportError = require('../utils/reportError');
+const { notify } = require('../utils/notify');
 const { Transaction } = require('../models/Budget');
 const Group = require('../models/Group');
 const GroupActivity = require('../models/GroupActivity');
@@ -337,14 +338,13 @@ exports.removeMember = async (req, res) => {
 
     if (!memberId) return res.json({ message: 'Invitation cancelled' });
     // 🔔 Notification for Removed User
-    const Notification = require('../models/Notification');
-    await Notification.create({
+    await notify([{
       recipient: memberId,
       type: 'Group',
       title: 'Removed from Group 🚫',
       message: `You were removed from "${group.name}"`,
       relatedId: group._id, // Keep ID reference even if removed, or null
-    });
+    }]);
 
     res.json({ message: 'Member removed' });
   } catch (err) {
@@ -393,14 +393,13 @@ exports.inviteMember = async (req, res) => {
 
     // 🔔 Notification for Invited User
     if (user) {
-      const Notification = require('../models/Notification');
-      await Notification.create({
+      await notify([{
         recipient: user._id,
         type: 'Group',
         title: 'Group Invite ✉️',
         message: `${req.user.firstName} invited you to join "${group.name}"`,
         relatedId: group._id,
-      });
+      }]);
     }
 
     // TODO: send email later
