@@ -69,7 +69,7 @@ async function run() {
     })));
 
     // API_TOKEN belongs to another account. A remote caller must never be given it.
-    const other = serverRequire('jsonwebtoken').sign({ id: dev.id }, process.env.JWT_SECRET);
+    const other = serverRequire('jsonwebtoken').sign({ id: dev.id }, process.env.JWT_SECRET, { expiresIn: '24h' });
     const mcp = spawn(process.execPath, ['api/index.js'], {
       cwd: path.join(root, 'mcp-server'), stdio: ['ignore', 'pipe', 'inherit'],
       env: { ...process.env, PORT: String(MCP_PORT), API_URL: origin + '/api', API_TOKEN: other },
@@ -89,7 +89,7 @@ async function run() {
     console.log('PASS published address accepted, unknown address refused, missing key refused');
 
     browser = await chromium.launch({ executablePath: process.env.CHROMIUM, args: ['--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1'] });
-    const page = await browser.newPage();
+    const page = await browser.newPage({ deviceScaleFactor: 2 });
     page.setDefaultTimeout(15000);
     await page.goto(origin + '/');
     await page.locator('input[name=email]:visible').fill(mira.email);
@@ -103,7 +103,7 @@ async function run() {
     const text = await page.locator('.fp-developer pre').innerText();
     const entry = JSON.parse(text).mcpServers.finpal;
     assert.equal(entry.args.some(arg => /\s/.test(arg)), false, 'Claude Desktop on Windows breaks arguments with spaces');
-    console.log('PASS configuration read from the profile page:', JSON.stringify(entry).replace(/eyJ[\w.-]+/g, '<key>'));
+    console.log('PASS configuration read from the profile page:', JSON.stringify(entry).replace(/fpk_\w+/g, '<key>'));
 
     // Start it exactly as Claude Desktop does: command, args and env from the pasted entry.
     client = new Client({ name: 'connector-check', version: '1.0.0' });
@@ -126,6 +126,73 @@ async function run() {
     const rows = await Transaction.find().lean();
     assert.deepEqual(rows.map(row => String(row.userId)), [mira.id]);
     console.log(`PASS connected with ${tools.length} tools; ₹250 expense saved to and read from the signed-in account only`);
+
+    const key = entry.env.AUTH_HEADER.slice(7);
+    const api = async (method, route, token, status, body) => {
+      const res = await fetch(`${origin}/api/${route}`, {
+        method, headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token }, body: JSON.stringify(body),
+      });
+      const data = await res.json();
+      assert.equal(res.status, status, `${method} ${route}: ${JSON.stringify(data)}`);
+      return data;
+    };
+    const DeveloperKey = require('../server/models/DeveloperKey');
+    const stored = await DeveloperKey.findOne({ userId: mira.id }).lean();
+    assert.ok(stored.lastUsedAt);
+    assert.equal(JSON.stringify(stored).includes(key), false);
+    const sign = expiresIn => serverRequire('jsonwebtoken').sign({ id: mira.id }, process.env.JWT_SECRET, { expiresIn });
+    await api('GET', 'categories', sign('365d'), 401);
+    await api('PUT', 'auth/profile', key, 403, { password: 'taken-over' });
+    await api('POST', 'auth/dev-key', key, 403);
+    await api('GET', 'auth/dev-key', key, 403);
+    await api('DELETE', 'auth/dev-key/' + stored._id, other, 404);
+    await api('DELETE', 'auth/dev-key/not-an-id', other, 404);
+    assert.deepEqual(await api('GET', 'auth/dev-key', other, 200), []);
+    await call('get_categories');
+    console.log('PASS only a hash is stored; old one-year keys refused; a key cannot manage the account; another user cannot revoke it');
+
+    const shot = async (name, target) => {
+      if (!process.env.CAPTURE) return;
+      await page.waitForTimeout(600); // Let the panel and sheet finish animating.
+      await page.locator(target).screenshot({ path: path.join(process.env.CAPTURE, name + '.png') });
+    };
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.reload();
+    await page.getByText('Developer access').click();
+    await page.getByText(/Last used/).waitFor();
+    await shot('developer-keys', '.fp-developer');
+    assert.equal(await page.getByLabel('New developer key').count(), 0);
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    await page.getByRole('button', { name: 'Revoke key ending ' + key.slice(-4) }).click();
+    await shot('revoke-confirm', 'dialog[open]');
+    await page.locator('dialog').getByRole('button', { name: 'Revoke', exact: true }).click();
+    await page.locator('.fp-key').waitFor({ state: 'detached' });
+    const refused = await client.callTool({ name: 'get_categories', arguments: {} });
+    assert.ok(refused.isError);
+    assert.match(refused.content[0].text, /no longer valid/);
+    console.log('PASS revoked in Settings; the open Claude connection lost access:', refused.content[0].text);
+
+    const session = sign('24h');
+    const issue = async () => (await api('POST', 'auth/dev-key', session, 201)).token;
+    const [first, second] = [await issue(), await issue()];
+    const { key: single } = await api('POST', 'auth/dev-key', session, 201);
+    await api('DELETE', 'auth/dev-key/' + single._id, session, 200);
+    await api('GET', 'categories', first, 200);
+    await api('PUT', 'auth/profile', session, 200, { firstName: 'Mira' });
+    await api('GET', 'categories', first, 200);
+    await api('PUT', 'auth/profile', session, 200, { password: randomUUID() });
+    await api('GET', 'categories', first, 401);
+    await api('GET', 'categories', second, 401);
+    const third = await issue();
+    const user = await User.findById(mira.id);
+    const resetToken = user.getResetPasswordToken();
+    await user.save();
+    await api('POST', 'auth/reset-password', session, 200, { token: resetToken, password: randomUUID() });
+    await api('GET', 'categories', third, 401);
+    const expired = await issue();
+    await DeveloperKey.collection.updateMany({}, { $set: { expiresAt: new Date(Date.now() - 1000) } });
+    await api('GET', 'categories', expired, 401);
+    console.log('PASS revoking one key keeps the others; password change and reset revoke all; expired keys refused');
   } finally {
     await client?.close().catch(() => {});
     await browser?.close();

@@ -71,6 +71,8 @@ In FinPal open Settings, then Developer access. Generate a key and copy the conf
 }
 ```
 
+Keys last one year. Revoke one under Developer access, or change your password to revoke them all. A key cannot change the password or manage keys.
+
 A connection without a key gets a 401. The server's own `API_TOKEN` is never used for remote callers. A new public address must be added to `allowedHosts` in `api/index.js`, otherwise every request gets a 403.
 
 To check these steps against disposable local services, install the `server`, `frontend` and `mcp-server` dependencies, make Playwright available to Node and run this from the repository root. Set `MONGOD` and `CHROMIUM` if they are not on the default paths:

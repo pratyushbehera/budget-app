@@ -1,6 +1,7 @@
 const express = require('express');
 const router = express.Router();
 const protect = require('../middleware/authMiddleware');
+const { requireSession } = protect;
 const {
   registerUser,
   loginUser,
@@ -11,6 +12,8 @@ const {
   verifyEmail,
   resendEmailOtp,
   generateDeveloperKey,
+  listDeveloperKeys,
+  revokeDeveloperKey,
 } = require('../controllers/authController');
 
 const {
@@ -23,8 +26,10 @@ const {
 router.post('/signup', registerUser);
 router.post('/login', loginLimiter, loginUser);
 router.get('/me', protect, getProfile);
-router.put('/profile', protect, updateProfile);
-router.post('/dev-key', protect, generateDeveloperKey);
+router.put('/profile', protect, requireSession, updateProfile);
+router.post('/dev-key', protect, requireSession, generateDeveloperKey);
+router.get('/dev-key', protect, requireSession, listDeveloperKeys);
+router.delete('/dev-key/:id', protect, requireSession, revokeDeveloperKey);
 router.post('/forgot-password', forgotPasswordLimiter, forgotPassword);
 router.post('/reset-password', resetPassword);
 

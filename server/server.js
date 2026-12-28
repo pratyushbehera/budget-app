@@ -34,6 +34,7 @@ function ready() {
     initialization = connectDB().then(() => Promise.all([
       require('./models/Budget').Transaction.init(),
       require('./models/Account').init(),
+      require('./models/DeveloperKey').init(),
       require('./models/Transfer').init(),
       require('./models/HistoryBatch').init(),
       require('./models/Recurring').RecurringInstance.init(),

@@ -2,7 +2,7 @@ import { useState, useEffect } from "react";
 import { useForm } from "react-hook-form";
 import { yupResolver } from "@hookform/resolvers/yup";
 import * as yup from "yup";
-import { useUpdateProfile, useGenerateDeveloperKey } from "../services/authApi";
+import { useUpdateProfile, useDeveloperKeys, useGenerateDeveloperKey, useRevokeDeveloperKey } from "../services/authApi";
 import { useToast } from "../contexts/ToastContext";
 import { Pencil, Terminal, Copy, Share2, Moon, Sun, BadgeCheck } from "lucide-react";
 import { useGravatar } from "../shared/hooks/useGravatar";
@@ -10,6 +10,7 @@ import { useSelector } from "react-redux";
 import { LoadingPage } from "../shared/components/LoadingPage";
 import { useTheme } from "../contexts/ThemeContext";
 import { Sheet } from "../shared/components/Sheet";
+import { ConfirmSheet } from "../shared/components/ConfirmSheet";
 import { Landscape } from "../shared/components/Landscape";
 
 const profileSchema = yup.object().shape({
@@ -27,20 +28,28 @@ const profileSchema = yup.object().shape({
 
 const MCP_URL = import.meta.env.VITE_MCP_URL || "https://finpal-mcp-production.up.railway.app/api/mcp/sse";
 
+const day = date => new Date(date).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
+
 function DeveloperSettings() {
-  const [devKey, setDevKey] = useState("");
+  const [open, setOpen] = useState(false);
+  const [created, setCreated] = useState(null);
+  const [revoking, setRevoking] = useState(null);
   const [copied, setCopied] = useState(false);
   const { addToast } = useToast();
   const generateKeyMutation = useGenerateDeveloperKey();
+  const revokeKeyMutation = useRevokeDeveloperKey();
+  const keys = useDeveloperKeys(open);
+  // Hide the new key once it is gone from the list, for example after a password change.
+  const devKey = created && (!keys.data || keys.isFetching || keys.data.some(key => key._id === created.key._id)) ? created.token : "";
 
   const handleGenerateKey = async () => {
     try {
       const response = await generateKeyMutation.mutateAsync();
-      setDevKey(response.token);
+      setCreated(response);
       addToast({
         type: "success",
         title: "Key Generated",
-        message: "A new long-lived developer key has been created.",
+        message: "Copy it now. It will not be shown again.",
       });
     } catch (err) {
       addToast({
@@ -52,6 +61,17 @@ function DeveloperSettings() {
   };
 
   // Keep the space in the env value. Claude Desktop on Windows breaks arguments that contain spaces.
+  const handleRevoke = async () => {
+    try {
+      await revokeKeyMutation.mutateAsync(revoking._id);
+      if (created?.key._id === revoking._id) setCreated(null);
+      setRevoking(null);
+      addToast({ type: "success", title: "Key revoked" });
+    } catch {
+      // The confirmation sheet shows the error.
+    }
+  };
+
   const config = JSON.stringify({ mcpServers: { finpal: {
     command: "npx", args: ["-y", "mcp-remote", MCP_URL, "--header", "Authorization:${AUTH_HEADER}"],
     env: { AUTH_HEADER: `Bearer ${devKey}` },
@@ -65,21 +85,34 @@ function DeveloperSettings() {
       addToast({ type: "error", title: "Clipboard unavailable", message: "Select the text to copy it manually." });
     }
   }
-  return <details className="panel fp-developer">
+  return <><details className="panel fp-developer" onToggle={event => event.target === event.currentTarget && setOpen(event.currentTarget.open)}>
     <summary><Terminal /> Developer access</summary>
-    <p>Connect Claude Desktop via MCP. A developer key grants full account access for one year. Keep it private.</p>
+    <p>Connect Claude Desktop via MCP. A developer key grants full account access for one year, or until you revoke it. Changing your password revokes every key.</p>
+    {keys.isError && <p role="alert">Could not load your keys. {keys.error.message}</p>}
+    {keys.data?.length > 0 && <ul className="fp-stack">
+      {keys.data.map(key => <li key={key._id} className="fp-key">
+        <div>Key ending {key.ending}
+          <small>Created {day(key.createdAt)} · {key.lastUsedAt ? `Last used ${day(key.lastUsedAt)}` : "Never used"} · Expires {day(key.expiresAt)}</small>
+        </div>
+        <button className="danger" aria-label={`Revoke key ending ${key.ending}`} onClick={() => { revokeKeyMutation.reset(); setRevoking(key); }}>Revoke</button>
+      </li>)}
+    </ul>}
     {devKey && <div className="fp-stack">
-      <label className="fp-field">Developer key<input readOnly type="password" value={devKey} /></label>
+      <label className="fp-field">New developer key<input readOnly type="password" value={devKey} /></label>
       <button className="secondary" onClick={() => copy(devKey)}>Copy key</button>
+      <small>Copy the key or configuration now. FinPal cannot show it again.</small>
       <small>Install Node.js, copy the configuration into claude_desktop_config.json and restart Claude Desktop. If the file already lists other servers, add only the finpal entry.</small>
       <details><summary>View configuration</summary><pre>{config}</pre></details>
       <button className="secondary" onClick={() => copy(config)}>Copy configuration</button>
       {copied && <small role="status">Copied</small>}
     </div>}
     <button className="primary" disabled={generateKeyMutation.isPending} onClick={handleGenerateKey}>
-      {devKey ? "Regenerate developer key" : "Generate developer key"}
+      Generate developer key
     </button>
-  </details>;
+  </details>
+  {revoking && <ConfirmSheet title="Revoke key" action="Revoke" request={revokeKeyMutation} onConfirm={handleRevoke} onClose={() => setRevoking(null)}>
+    Anything using the key ending {revoking.ending} loses access immediately. This cannot be undone.
+  </ConfirmSheet>}</>;
 }
 
 export default function ProfilePage() {
