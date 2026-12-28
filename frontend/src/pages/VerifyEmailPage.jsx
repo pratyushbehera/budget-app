@@ -49,7 +49,14 @@ export default function VerifyEmailPage() {
             title: "Please wait",
             message: "OTP was sent recently. Try again shortly.",
           });
+          return;
         }
+        addToast({
+          type: "error",
+          title: "Code not sent",
+          message: err.message || "Could not send the code. Try again later.",
+          autoHide: false,
+        });
       });
   }, [knownEmail, addToast, resendMutation]);
 
@@ -121,7 +128,7 @@ export default function VerifyEmailPage() {
       addToast({
         type: "error",
         title: "Failed",
-        message: "Could not resend OTP. Try again later.",
+        message: err.message || "Could not resend OTP. Try again later.",
       });
     }
   };

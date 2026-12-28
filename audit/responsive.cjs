@@ -317,6 +317,13 @@ Object.assign(fixtures,{
   await click("Send a new code");
   await page.getByText("OTP Sent",{exact:true}).waitFor();
   assert.deepEqual(sent.pop(),["/api/auth/resend-email-otp",{email:"alex@example.test"}]);
+  await page.route("**/api/auth/resend-email-otp",route=>route.fulfill({status:502,json:{message:"Email is down"}}));
+  await page.evaluate(()=>history.replaceState({usr:{email:"alex@example.test"},key:"k",idx:0},""));
+  await page.reload();
+  await page.getByText("Code not sent",{exact:true}).waitFor();
+  await page.getByText("Email is down",{exact:true}).waitFor();
+  assert.equal(sent.length,1,"The automatic code request runs once");
+  sent.pop();
   await page.goto(origin+"/reset-password/sample");
   await page.locator("#password").fill("secret1");
   await page.locator("#confirmPassword").fill("secret1");
