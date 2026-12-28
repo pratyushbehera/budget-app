@@ -2,6 +2,7 @@
 const routes = {
   recurring: '/api/recurring-cron-run',
   daily: '/api/notifications/cron/daily-reminder',
+  weekly: '/api/notifications/cron/weekly-insight',
 };
 
 async function trigger(job, env, send = fetch) {
@@ -28,7 +29,7 @@ module.exports = trigger;
 if (require.main === module) {
   trigger(process.argv[2],process.env).then(result=>{
     console.log('Job completed',result.job);
-    for(const key of ['created','advanced','backlog','reminders']) {
+    for(const key of ['created','advanced','backlog','reminders','insights']) {
       if(Number.isSafeInteger(result[key])) console.log(key,result[key]);
     }
     if(result.backlog) console.warn('::warning::Backlog remains. Review before running another catch-up batch.');
