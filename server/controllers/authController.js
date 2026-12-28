@@ -1,5 +1,7 @@
 const reportError = require('../utils/reportError');
+const mongoose = require('mongoose');
 const User = require('../models/User');
+const DeveloperKey = require('../models/DeveloperKey');
 const crypto = require('crypto');
 const jwt = require('jsonwebtoken');
 const { DEFAULT_CATEGORIES } = require('../utils/defaultCategories');
@@ -111,6 +113,8 @@ exports.updateProfile = async (req, res) => {
     user.email = req.body.email || user.email;
     if (req.body.password) user.password = req.body.password;
 
+    // Revoke first, so a new password never takes effect while an old key still works.
+    if (req.body.password) await DeveloperKey.deleteMany({ userId: user._id });
     const updated = await user.save();
     res.json({
       _id: updated._id,
@@ -191,6 +195,7 @@ exports.resetPassword = async (req, res) => {
     user.resetPasswordToken = undefined;
     user.resetPasswordExpire = undefined;
 
+    await DeveloperKey.deleteMany({ userId: user._id });
     await user.save();
 
     res.json({ message: 'Password reset successful' });
@@ -268,15 +273,22 @@ exports.resendEmailOtp = async (req, res) => {
   res.json({ message: 'OTP sent' });
 };
 
+const describeKey = ({ _id, ending, createdAt, lastUsedAt, expiresAt }) =>
+  ({ _id, ending, createdAt, lastUsedAt, expiresAt });
+
 exports.generateDeveloperKey = async (req, res) => {
-  try {
-    const token = jwt.sign({ id: req.user.id }, JWT_SECRET, { expiresIn: '365d' });
-    res.json({
-      token,
-      expiresIn: '1 year',
-      message: 'This key is long-lived. Please keep it secure.',
-    });
-  } catch (error) {
-    res.status(500).json({ message: error.message });
-  }
+  const { key, record } = await DeveloperKey.issue(req.user.id);
+  res.status(201).json({ token: key, key: describeKey(record) });
+};
+
+exports.listDeveloperKeys = async (req, res) => {
+  const keys = await DeveloperKey.find({ userId: req.user.id, expiresAt: { $gt: new Date() } }).sort({ _id: -1 });
+  res.json(keys.map(describeKey));
+};
+
+exports.revokeDeveloperKey = async (req, res) => {
+  if (!mongoose.isValidObjectId(req.params.id)) return res.status(404).json({ message: 'Key not found' });
+  const { deletedCount } = await DeveloperKey.deleteOne({ _id: req.params.id, userId: req.user.id });
+  if (!deletedCount) return res.status(404).json({ message: 'Key not found' });
+  res.json({ message: 'Key revoked' });
 };

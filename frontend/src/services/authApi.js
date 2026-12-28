@@ -87,6 +87,8 @@ export const useUpdateProfile = () => {
         localStorage.setItem("auth-token", data.token);
       }
       qc.invalidateQueries({ queryKey: ["currentUser"] });
+      // A password change revokes every developer key.
+      qc.invalidateQueries({ queryKey: ["developerKeys"] });
     },
   });
 };
@@ -134,10 +136,27 @@ export const useResendEmailOtp = () => {
   });
 };
 
-const generateDeveloperKey = () => api.post("/api/auth/dev-key");
+const developerKeys = ["developerKeys"];
+
+export const useDeveloperKeys = (enabled) =>
+  useQuery({
+    queryKey: developerKeys,
+    queryFn: () => api.get("/api/auth/dev-key"),
+    enabled,
+  });
 
 export const useGenerateDeveloperKey = () => {
+  const qc = useQueryClient();
   return useMutation({
-    mutationFn: generateDeveloperKey,
+    mutationFn: () => api.post("/api/auth/dev-key"),
+    onSuccess: () => qc.invalidateQueries({ queryKey: developerKeys }),
+  });
+};
+
+export const useRevokeDeveloperKey = () => {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id) => api.del(`/api/auth/dev-key/${id}`),
+    onSettled: () => qc.invalidateQueries({ queryKey: developerKeys }),
   });
 };
