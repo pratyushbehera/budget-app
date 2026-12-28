@@ -38,6 +38,8 @@ function ready() {
       require('./models/Transfer').init(),
       require('./models/HistoryBatch').init(),
       require('./models/Recurring').RecurringInstance.init(),
+      require('./models/PushSubscription').init(),
+      require('./models/RemovedReminder').init(),
     ])).catch(error => {
       initialization = null;
       throw error;
@@ -65,6 +67,7 @@ app.use('/api/dashboard', dashboardRoutes);
 app.use('/api/ai', aiRoutes);
 app.use('/api/groups', groupRoutes);
 app.use('/api/notifications', notificationRoutes);
+app.use('/api/v1/push', require('./routes/pushRoutes'));
 app.get('/api/cron/recurring', require('./api/cron/recurring'));
 app.use('/api', recurringRoutes);
 

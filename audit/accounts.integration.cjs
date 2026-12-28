@@ -208,6 +208,7 @@ async function run() {
     assert.match((await Notification.findOne({recipient:a.id,type:"Insight"})).message,/₹21\.00/);
     console.log("PASS real app export, private API headers and notification accounting");
     await require('./bills.cjs')({server,alex,riya,a,category});
+    await require('./notifications.cjs')({alex,riya,a,b});
     await require('./history.cjs')({alex,riya,a,b,category,income,bank,groupId:group.id});
     if (process.env.CHECK_BROWSER === '1') {
       const user = await User.create({firstName:'Sam',lastName:'Example',

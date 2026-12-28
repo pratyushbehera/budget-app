@@ -19,7 +19,7 @@ The historical daily and recurring runs visible during review showed success, bu
 
 Home → Bills & subscriptions shows scheduled expenses still unpaid for the selected calendar month. The forecast includes overdue items in that month, excludes paused, skipped, approved and income entries, and counts the owner's share for group rules. Mark an expense as a subscription during creation under Date, group and repeat, or change it in the forecast. The label applies to the entire rule.
 
-Recurring processing advances at most 12 overdue occurrences per rule per run. Pending items require approval before posting. Active expense rules generate in-app notifications for tomorrow and today in India time, once per due date and reminder stage. Daily reminders are separate and target users without a personal transaction that day. Weekly insights are written once per user and end date. No bank debit, push, email or SMS is initiated.
+Recurring processing advances at most 12 overdue occurrences per rule per run. Pending items require approval before posting. Active expense rules generate in-app notifications for tomorrow and today in India time, once per due date and reminder stage. Daily reminders are separate and target users without a personal transaction that day. Weekly insights are written once per user and end date. New reminders and insights are also sent to devices whose owner turned on device notifications, if the server has VAPID keys. Deleting a reminder also stops a retry of the same job from recreating it for three days. No bank debit, email or SMS is initiated.
 
 ## Local checks
 

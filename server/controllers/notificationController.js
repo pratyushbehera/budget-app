@@ -1,5 +1,7 @@
 const reportError = require('../utils/reportError');
+const { isValidObjectId } = require('mongoose');
 const Notification = require('../models/Notification');
+const RemovedReminder = require('../models/RemovedReminder');
 const { runDailyReminder, runWeeklyInsight } = require('../jobs/notificationJobs');
 
 // Get notifications for logged in user
@@ -45,6 +47,35 @@ exports.markAllAsRead = async (req, res) => {
   } catch (err) {
     res.status(500).json({ message: err.message });
   }
+};
+
+async function remove(notes, userId) {
+  const keys = notes.filter(note => note.jobKey).map(({ jobKey }) => ({
+    updateOne: { filter:{ jobKey }, update:{ $setOnInsert:{ jobKey, createdAt:new Date() } }, upsert:true },
+  }));
+  if (keys.length) await RemovedReminder.bulkWrite(keys, { ordered:false });
+  await Notification.deleteMany({ _id:{ $in:notes.map(note => note._id) }, recipient:userId });
+}
+
+// Delete one notification for good
+exports.removeNotification = async (req, res) => {
+  const { id } = req.params;
+  const note = isValidObjectId(id) &&
+    await Notification.findOne({ _id:id, recipient:req.user._id }).select('jobKey').lean();
+  if (!note) return res.status(404).json({ message: 'Notification not found' });
+  await remove([note], req.user._id);
+  res.json({ message: 'Notification removed' });
+};
+
+// Delete everything up to the newest one the person has seen. Later arrivals stay.
+exports.removeNotifications = async (req, res) => {
+  const { until } = req.query;
+  const date = typeof until === 'string' ? new Date(until) : null;
+  if (!date || Number.isNaN(date.getTime()))
+    return res.status(400).json({ message: 'Choose which notifications to clear' });
+  const notes = await Notification.find({ recipient:req.user._id, createdAt:{ $lte:date } }).select('jobKey').lean();
+  await remove(notes, req.user._id);
+  res.json({ message: 'Notifications cleared' });
 };
 
 // CRON JOB HANDLERS (Protected by cronAuth)

@@ -2,6 +2,7 @@ const { RecurringRule, RecurringInstance } = require('../models/Recurring');
 const { indiaDay, advance } = require('../utils/recurringDate');
 const forecast = require('../utils/billForecast');
 const remind = require('./reminder');
+const { deliver } = require('../utils/notify');
 
 exports.runRecurringCron = async (now = new Date()) => {
   const today = indiaDay(now);
@@ -32,13 +33,17 @@ exports.runRecurringCron = async (now = new Date()) => {
     { nextRunAt:{ $lte:tomorrow } }, { _id:{ $in:instances.map(item => item.recurringRuleId) } },
   ] }).lean();
   const owners = new Map(expenses.map(rule => [String(rule._id),rule.userId]));
+  const sent = [];
   for (const bill of forecast(expenses,instances,today,tomorrow)) {
     const when = bill.dueDate === today ? 'today' : 'tomorrow';
-    stats.reminders += await remind(`bill:${bill.ruleId}:${bill.dueDate}:${when}`, {
+    const note = await remind(`bill:${bill.ruleId}:${bill.dueDate}:${when}`, {
       recipient: owners.get(String(bill.ruleId)), relatedId: bill.ruleId,
       title: `Payment due ${when}`,
       message: `${bill.title} · ₹${(bill.paise / 100).toFixed(2)}${bill.shared ? ' (your share)' : ''}. Review on Home.`,
     });
+    if (note) sent.push(note);
   }
+  stats.reminders = sent.length;
+  await deliver(sent);
   return stats;
 };
