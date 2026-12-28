@@ -27,7 +27,7 @@ FinPal is a comprehensive personal finance application designed to help users tr
 
 ## Tech Stack
 
-*   **Frontend:** React 18, Vite, Redux Toolkit, Tailwind CSS, Recharts.
+*   **Frontend:** React 18, Vite, Redux Toolkit, Tailwind CSS.
 *   **Backend:** Node.js, Express, Mongoose.
 *   **AI:** Google Gemini API.
 *   **Database:** MongoDB Atlas.

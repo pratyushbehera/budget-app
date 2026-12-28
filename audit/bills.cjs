@@ -11,7 +11,7 @@ module.exports = async ({server,alex,riya,a,category}) => {
   const env = {BACKEND_URL:'https://example.test/api/',CRON_SECRET:randomUUID()};
   process.env.CRON_SECRET = env.CRON_SECRET;
   const local = (url,opts)=>fetch('http://127.0.0.1:'+server.address().port+new URL(url).pathname,opts);
-  for (const job of ['daily','recurring']) {
+  for (const job of ['daily','recurring','weekly']) {
     await assert.rejects(trigger(job,{...env,CRON_SECRET:'wrong'},local),/401/);
   }
   const overdue = await RecurringRule.create({userId:a.id,title:'Catch up',amount:5,categoryId:category.id,
@@ -25,6 +25,7 @@ module.exports = async ({server,alex,riya,a,category}) => {
   assert.equal(await RecurringInstance.countDocuments({recurringRuleId:overdue.id}),13);
   await alex('POST','recurring-rules/'+overdue.id+'/stop',{});
   const today = indiaDay();
+  const reminderDay = indiaDay(new Date(Date.now()-6*3600000));
   const startDate = indiaDay(new Date(Date.now()+86400000));
   const rule = await alex('POST','recurring-rules',{title:'Stream',amount:9.99,categoryId:category.id,
     startDate,frequency:'monthly',subscription:true},201);
@@ -47,7 +48,8 @@ module.exports = async ({server,alex,riya,a,category}) => {
   assert.equal(await RecurringInstance.countDocuments({recurringRuleId:rule._id}),1);
   assert.ok((await RecurringRule.findById(rule._id)).nextRunAt>startDate);
   await Promise.all([trigger('daily',env,local),trigger('daily',env,local)]);
-  assert.equal(await Notification.countDocuments({jobKey:'daily:'+a.id+':'+today}),1);
+  assert.equal(await Notification.countDocuments({jobKey:'daily:'+a.id+':'+reminderDay}),1);
+  assert.equal((await trigger('weekly',env,local)).job,'weekly');
   assert.equal(await Transaction.countDocuments(),count);
   await alex('POST','recurring-rules/'+rule._id+'/stop',{});
   assert.equal((await stream()).length,0);

@@ -1,5 +1,6 @@
 import { useSelector } from "react-redux";
 import { useGroupTransactions } from "../../../services/groupApi";
+import { ShowMore } from "../../../shared/components/ShowMore";
 import { formatCurrency } from "../../../shared/utils/formatCurrency";
 
 export default function GroupTransactions({ group, groupId }) {
@@ -12,7 +13,7 @@ export default function GroupTransactions({ group, groupId }) {
       <h2>Shared activity</h2>
       {isLoading ? <p>Loading…</p> : error ? <button onClick={() => refetch()}>Retry loading activity</button> :
         !data.length && <p>No expenses yet. Tap Add to split the first one.</p>}
-      {data.map(tx => {
+      <ShowMore items={data} label="expenses">{shown => shown.map(tx => {
         const settlement = tx.kind === "settlement" || (!tx.kind && tx.category === "Settlement" && tx.notes === "Settlement between members");
         const payer = name(tx.paidBy || tx.userId) || "Former member";
         return <details className="fp-more" key={tx.id}>
@@ -24,7 +25,7 @@ export default function GroupTransactions({ group, groupId }) {
             <strong>{formatCurrency(s.shareAmount)}</strong>
           </div>)}
         </details>;
-      })}
+      })}</ShowMore>
     </div>
   </div>;
 }
