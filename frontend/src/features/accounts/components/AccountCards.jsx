@@ -4,6 +4,7 @@ import { useAccounts, useAccountAction } from "../../../services/accountApi";
 import { Sheet } from "../../../shared/components/Sheet";
 import { formatCurrency } from "../../../shared/utils/formatCurrency";
 import { goalPlan } from "../goal.mjs";
+import { AccountHistory } from "./AccountHistory";
 import { Reconciliation } from "./Reconciliation";
 import { Transfers } from "./Transfers";
 
@@ -38,7 +39,7 @@ function AccountForm({ account, save, pending, hidden }) {
     <label>Type<select name="type" defaultValue={account?.type}><option value="bank">Bank</option><option value="wallet">Wallet</option><option value="cash">Cash</option></select></label>
     {!account ? <>
       <label>Opening balance (₹)<input className="note" name="opening" type="number" step="0.01" defaultValue="0" required /></label>
-      <p>Existing transactions stay unassigned. Use your current balance to start tracking from today.</p>
+      <p>Existing transactions stay unassigned. Use your current balance to start tracking from today. You can link older ones later without changing it.</p>
     </> : <>
       <label>Savings goal<input type="checkbox" checked={saving} onChange={e => setSaving(e.target.checked)} /></label>
       {saving ? <>
@@ -63,10 +64,12 @@ function AccountForm({ account, save, pending, hidden }) {
 export function AccountCards({ format, hidden }) {
   const { data: accounts = [], isLoading, error, refetch } = useAccounts();
   const [reconciling, reconcile] = useState(false);
+  const [linking, link] = useState(false);
   const [sheet, setSheet] = useState(null);
   const action = useAccountAction();
   function close() {
     reconcile(false);
+    link(false);
     setSheet(null);
     action.reset();
   }
@@ -94,6 +97,7 @@ export function AccountCards({ format, hidden }) {
         {account && <>
           <p>{format(account.balancePaise / 100)} · Opening balance {format(account.openingPaise / 100)}</p>
           {!hidden && <button className="row" disabled={action.isPending} onClick={() => reconcile(true)}>Reconcile balance</button>}
+          {!hidden && <button className="row" disabled={action.isPending} onClick={() => link(true)}>Link older transactions</button>}
           {account.isDefault ? <p>Default account</p> :
             <button className="row" disabled={action.isPending} onClick={() => save({ path: `/${account._id}/default` })}>Make default</button>}
         </>}
@@ -101,6 +105,7 @@ export function AccountCards({ format, hidden }) {
       </>}
       {action.error && <p role="alert">{action.error.message}</p>}
     </Sheet>}
+    {account && linking && !hidden && <AccountHistory account={account} accounts={accounts} close={() => link(false)} />}
     {account && reconciling && !hidden && <Reconciliation account={account} close={() => reconcile(false)}
       done={close} refresh={async () => {
         const result = await refetch();

@@ -38,7 +38,7 @@ exports.processStatement = async (req, res) => {
   for (const tx of existing) {
     if (tx.posting && String(tx.posting.accountId) !== account.id) continue;
     const sign = byId.get(String(tx.categoryId))?.type === 'Income' ? 1 : -1;
-    matches.add(`${tx.date  }:${  tx.posting?.deltaPaise ?? sign * Math.round(tx.amount*100)}`);
+    matches.add(`${tx.date  }:${  tx.posting?.deltaPaise || sign * Math.round(tx.amount*100)}`);
   }
   const documents = [];
   const statuses = [];

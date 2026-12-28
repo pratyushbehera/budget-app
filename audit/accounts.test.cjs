@@ -24,6 +24,18 @@ test('Legacy preview never infers a bank account or changes input', () => {
   assert.deepEqual(records,copy);
 });
 
+test('Linked history signs amounts for review, skips unusable rows and counts as linked in the preview', () => {
+  const {eligibleHistory,signedPaise} = require('../server/utils/accountHistory');
+  const types = new Map([['food',{type:'Expense'}],['pay',{type:'Income'}]]);
+  const rows = [['food',12.34],['pay',5],['gone',5],['food',1.005],['food',-1]];
+  assert.deepEqual(rows.map(([categoryId,amount])=>signedPaise({categoryId,amount},types)),[-1234,500,0,0,0]);
+  assert.deepEqual(eligibleHistory('a','2026-01-31').date,{$lte:'2026-01-31'});
+  const posting = {accountId:'bank',userId:'a',deltaPaise:0,historyBatchId:'batch'};
+  const tx = {userId:'a',amount:1,categoryId:'food',posting};
+  assert.equal(inventory([tx]).linked,1);
+  assert.equal(inventory([{...tx,posting:{...posting,historyBatchId:undefined}}]).review,1);
+});
+
 test('Monthly payments clamp to February and return to the original day', () => {
   const {addMonths,addWeeks} = require('../server/utils/recurringDate');
   assert.equal(addMonths('2024-01-31'), '2024-02-29');

@@ -6,6 +6,8 @@ const PostingSchema = new mongoose.Schema({
   accountId: { type: mongoose.Schema.Types.ObjectId, ref: 'Account', required: true },
   categoryId: { type: mongoose.Schema.Types.ObjectId, ref: 'Category' },
   deltaPaise: { type: Number, required: true, validate: Number.isSafeInteger },
+  // Set when the opening balance already includes this entry. Its deltaPaise is then zero.
+  historyBatchId: { type: mongoose.Schema.Types.ObjectId, ref: 'HistoryBatch' },
 }, { _id: false });
 
 const TransactionSchema = new mongoose.Schema({

@@ -36,7 +36,7 @@ async function run() {
     }
     process.env.MONGODB_URI = `mongodb://127.0.0.1:${port}/finpal_test`;
     await require("../server/config/db")();
-    await Promise.all([Account.init(), require('../server/models/BalanceAdjustment').init(), Transfer.init(), Transaction.init()]);
+    await Promise.all([Account.init(), require('../server/models/BalanceAdjustment').init(), Transfer.init(), Transaction.init(), require('../server/models/HistoryBatch').init()]);
     process.env.JWT_SECRET = randomUUID();
     process.env.EMAIL_PROVIDER = 'brevo';
     const backend = require('../server/index');
@@ -183,6 +183,7 @@ async function run() {
     assert.match((await Notification.findOne({recipient:a.id,type:"Insight"})).message,/₹21\.00/);
     console.log("PASS real app export, private API headers and notification accounting");
     await require('./bills.cjs')({server,alex,riya,a,category});
+    await require('./history.cjs')({alex,riya,a,b,category,income,bank,groupId:group.id});
     if (process.env.CHECK_BROWSER === '1') {
       const user = await User.create({firstName:'Sam',lastName:'Example',
         email:'sam@example.test',password:randomUUID(),isVerified:true});

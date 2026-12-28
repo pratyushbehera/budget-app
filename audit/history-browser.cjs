@@ -1,0 +1,43 @@
+const assert = require('node:assert/strict');
+const { Transaction } = require('../server/models/Budget');
+
+module.exports = async ({ page, click, user, food }) => {
+  await Transaction.create([['lamp', 300, 'Desk lamp'], ['tea', 45.5, 'Tea']].map(([id, amount, notes]) => ({
+    id, amount, notes, userId: user.id, paidBy: user.id, date: '2024-02-10', category: 'Food', categoryId: food.id })));
+  await click('Home');
+  await page.reload();
+  const card = page.locator('.accounts button').filter({ hasText: 'Reserve' });
+  const amount = () => card.locator('strong').innerText();
+  await card.waitFor();
+  const before = await amount();
+  await card.click();
+  await click('Link older transactions');
+  const dialog = page.getByRole('dialog', { name: 'Link older transactions' });
+  await dialog.getByLabel('Month (optional)').fill('2024-02');
+  await dialog.getByRole('button', { name: 'Select all 2' }).click();
+  await dialog.getByText('2 entries · Net -₹345.5').waitFor();
+  await dialog.getByRole('checkbox', { name: /Tea/ }).click();
+  await dialog.getByText('1 entry · Net -₹300').waitFor();
+  assert.equal(await dialog.evaluate(el => el.scrollWidth <= el.clientWidth), true);
+  if (process.env.CAPTURE) await page.screenshot({ path: process.env.CAPTURE + '/LinkHistory.png', animations: 'disabled' });
+  await Transaction.updateOne({ id: 'lamp' }, { $inc: { __v: 1 } });
+  await dialog.getByRole('button', { name: 'Link 1 entry' }).click();
+  await dialog.getByText('Changed since you opened this list').waitFor();
+  await dialog.getByRole('button', { name: 'Refresh entries' }).click();
+  await dialog.getByRole('checkbox', { name: /Desk lamp/ }).click();
+  await dialog.getByRole('button', { name: 'Link 1 entry' }).click();
+  await dialog.getByText(/1 entry linked\. Balance unchanged/).waitFor();
+  await dialog.getByRole('checkbox', { name: /Desk lamp/ }).waitFor({ state: 'detached' });
+  await dialog.getByRole('button', { name: 'Linked', exact: true }).click();
+  await dialog.getByRole('button', { name: 'Undo batch' }).waitFor();
+  if (process.env.CAPTURE) await page.screenshot({ path: process.env.CAPTURE + '/LinkedBatches.png', animations: 'disabled' });
+  await dialog.getByRole('button', { name: 'Undo batch' }).click();
+  await dialog.getByText('Undone', { exact: true }).waitFor();
+  await dialog.getByRole('button', { name: 'Close' }).click();
+  await click('Close');
+  await page.reload();
+  await card.waitFor();
+  assert.equal(await amount(), before);
+  assert.equal((await Transaction.findOne({ id: 'lamp' }).select('+posting')).posting, undefined);
+  console.log('PASS mobile history linking, stale refresh, unchanged balance and undo');
+};

@@ -25,6 +25,21 @@ Each assigned transaction stores one signed cash movement. New personal entries 
 
 A group bill of ₹1,500 split three ways still counts as ₹500 spending per participant. Only the payer can explicitly assign the ₹1,500 outflow to their own account. Reassigning the payer clears the previous link. Repayments still adjust group debt only. Sender and receiver account confirmation for settlement cash flows remains future work. Do not classify a repayment as income or spending.
 
+## Linking older transactions
+
+Open an account on Home and choose Link older transactions. The list holds unassigned personal entries dated up to the day the account was added (India time), because the opening balance already includes them. Filter by month or category, select entries, check the count and net total, then link. Later unassigned entries are not listed. Assign those from Edit transaction, which changes the balance.
+
+Linking never changes an account balance, savings progress, spending, rollover or reports. A linked entry stores a posting with deltaPaise 0 and a historyBatchId. It stays at zero through later edits, deletion and a move to another account. To let an entry affect a balance, set its account to none in Edit transaction, save, then assign it again.
+
+| Method and path | Request | Result |
+|---|---|---|
+| GET /:id/history | Optional query month=YYYY-MM, categoryId | Up to 200 newest eligible entries with version and signed deltaPaise, plus cutoff, more and needsReview (entries left out for an unusable amount or category). |
+| POST /:id/history | `{"requestId":"<unique client ID>","entries":[{"id":"<_id>","version":0}]}` | 201 and batch. An identical retry returns 200 and finishes an interrupted batch. If any entry is stale or not eligible, 409 lists it in conflicts and nothing is linked. |
+| GET /:id/history/batches | Optional query before=<last batch _id> | Up to 20 newest batches. linked counts the entries still linked by that batch. |
+| PUT /:id/history/batches/:batchId/undo | None | Unassigns entries still linked by the batch and keeps other edits. conflicts reports entries moved to another account or no longer available. Safe to repeat. |
+
+The HistoryBatch collection needs its unique index on (userId, requestId). No backfill is needed. Deploy the API before the frontend. An older server keeps the zero amount unless the entry's category changes, so do not leave it running after entries are linked.
+
 ## Migration and rollback
 
 1. Snapshot the database and verify restore on staging. Use a local transaction export from mongoexport with --jsonArray, default relaxed JSON and numeric rupee amounts. Keep the export outside the repository.

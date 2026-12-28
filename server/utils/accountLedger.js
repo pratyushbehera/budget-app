@@ -32,8 +32,10 @@ async function postingFor(tx, actor, accountId, creating) {
   }
   const units = paise(tx.amount);
   if (!units) throw invalid('Expected a positive amount with up to two decimal places');
-  let sign = -1;
-  if (!tx.groupId) {
+  // Linked history stays out of balances through edits, including a move between accounts.
+  const historyBatchId = previous?.historyBatchId;
+  let sign = historyBatchId ? 0 : -1;
+  if (!tx.groupId && !historyBatchId) {
     if (previous && String(previous.categoryId) === String(tx.categoryId)) {
       sign = Math.sign(previous.deltaPaise);
     } else {
@@ -43,8 +45,8 @@ async function postingFor(tx, actor, accountId, creating) {
     }
   }
   return {
-    userId: actor, accountId: account._id, deltaPaise: sign * units,
-    categoryId: tx.groupId ? undefined : tx.categoryId,
+    userId: actor, accountId: account._id, deltaPaise: sign * units || 0,
+    categoryId: tx.groupId ? undefined : tx.categoryId, historyBatchId,
   };
 }
 
