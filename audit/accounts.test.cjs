@@ -76,3 +76,17 @@ test('India calendar, month-end and weekly bill projections respect shares and c
   const rows = forecast([weekly],instances,'2024-02-01','2024-02-29');
   assert.deepEqual(rows.map(i=>[i.dueDate,i.paise]),[['2024-02-21',1235],['2024-02-28',1235]]);
 });
+
+test('Weekly spending splits the two weeks, and the email rows add up to the total', () => {
+  const weeklySpend = require('../server/utils/weeklySpend');
+  const weeklyInsightEmail = require('../server/utils/emailTemplates/weeklyInsightEmail');
+  const row = (date,category,amount,notes) => ({date,category,amount,notes});
+  const spend = weeklySpend([row('2024-03-07','Food',50),row('2024-03-08','Food',0.1),row('2024-03-09','Food',0.2),
+    row('2024-03-14','Rent & <i>bills</i>',900,'March'),...['A','B','C','D'].map(name=>row('2024-03-10',name,10))],'2024-03-08');
+  assert.deepEqual([spend.total,spend.previous,spend.count],[94030,5000,7]);
+  assert.deepEqual(spend.largest,{name:'March',paise:90000,date:'2024-03-14'});
+  const email = weeklyInsightEmail({firstName:'Asha',start:'2024-03-08',end:'2024-03-14',spend});
+  assert.match(email.text,/₹890\.30 more than the 7 days before \(₹50\)/);
+  assert.match(email.text,/2 other categories: ₹10\.30/);
+  assert.ok(!email.html.includes('<i>bills'));
+});

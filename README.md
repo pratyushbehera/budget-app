@@ -51,6 +51,13 @@ FinPal is a comprehensive personal finance application designed to help users tr
     GOOGLE_API_KEY="your_gemini_api_key"
     JWT_SECRET="your_strong_secret_jwt_key"
     EMAIL_PROVIDER="brevo"
+    # From Brevo > Settings > SMTP & API. Brevo turns a key off after 90 days without a delivered email.
+    BREVO_SMTP_HOST="smtp-relay.brevo.com"
+    BREVO_SMTP_PORT="587"
+    BREVO_SMTP_USER="your_brevo_smtp_login"
+    BREVO_SMTP_PASS="your_brevo_smtp_key"
+    BREVO_FROM_NAME="FinPal"
+    BREVO_FROM_EMAIL="a_sender_verified_in_brevo"
     CRON_SECRET="unique_random_scheduler_secret"
     PORT=5001
     FRONTEND_URL="http://localhost:5173"

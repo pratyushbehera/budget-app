@@ -11,6 +11,8 @@ const sendEmail = require('../utils/sendEmail');
 const resetPasswordEmail = require('../utils/emailTemplates/resetPasswordEmail');
 const verifyEmailOtp = require('../utils/emailTemplates/verifyEmailOtp');
 
+const EMAIL_FAILED = 'We could not send the email. Please try again later.';
+
 const generateToken = (id) =>
   jwt.sign({ id }, JWT_SECRET, { expiresIn: '24h' });
 
@@ -49,16 +51,18 @@ exports.registerUser = async (req, res) => {
       const otp = user.generateEmailOtp();
       await user.save({ validateBeforeSave: false });
 
-      await sendEmail({
-        to: user.email,
-        subject: 'Verify your FinPal email',
-        html: verifyEmailOtp({ firstName, otp }),
-      });
+      Category.insertMany(bulkCategories).catch(err => reportError('Create default categories', err));
+
+      // The account exists either way. A failed email is logged, and the code can be requested again.
+      const emailSent = await sendEmail({ to: user.email, ...verifyEmailOtp({ firstName, otp }) })
+        .then(() => true, () => false);
 
       res.status(201).json({
-        message: 'Account created. Please verify your email.',
+        emailSent,
+        message: emailSent
+          ? 'Account created. Please verify your email.'
+          : 'Account created, but we could not send the verification email. Request a new code in a few minutes.',
       });
-      Category.insertMany(bulkCategories).catch(err => reportError('Create default categories', err));
     }
   } catch (error) {
     res.status(500).json({ message: error.message });
@@ -150,16 +154,12 @@ exports.forgotPassword = async (req, res) => {
 
     const resetUrl = `${process.env.FRONTEND_URL}/reset-password/${resetToken}`;
 
-    const html = resetPasswordEmail({
-      firstName: user.firstName,
-      resetUrl,
-    });
-
-    await sendEmail({
-      to: user.email,
-      subject: 'FinPal – Password Reset',
-      html,
-    });
+    const template = resetPasswordEmail({ firstName: user.firstName, resetUrl });
+    try {
+      await sendEmail({ to: user.email, ...template });
+    } catch {
+      return res.status(502).json({ message: EMAIL_FAILED });
+    }
 
     res.json({
       message: 'Password reset link sent',
@@ -170,7 +170,7 @@ exports.forgotPassword = async (req, res) => {
     });
   } catch (error) {
     reportError('authController', error);
-    res.status(500).json({ message: 'Email could not be sent' });
+    res.status(500).json({ message: 'Password reset could not be started' });
   }
 };
 
@@ -264,11 +264,11 @@ exports.resendEmailOtp = async (req, res) => {
   const otp = user.generateEmailOtp();
   await user.save({ validateBeforeSave: false });
 
-  await sendEmail({
-    to: user.email,
-    subject: 'Verify your FinPal email',
-    html: verifyEmailOtp({ firstName: user.firstName, otp }),
-  });
+  try {
+    await sendEmail({ to: user.email, ...verifyEmailOtp({ firstName: user.firstName, otp }) });
+  } catch {
+    return res.status(502).json({ message: EMAIL_FAILED });
+  }
 
   res.json({ message: 'OTP sent' });
 };

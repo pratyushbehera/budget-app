@@ -29,8 +29,12 @@ module.exports = trigger;
 if (require.main === module) {
   trigger(process.argv[2],process.env).then(result=>{
     console.log('Job completed',result.job);
-    for(const key of ['created','advanced','backlog','reminders','insights']) {
+    for(const key of ['created','advanced','backlog','reminders','insights','emails','emailFailures']) {
       if(Number.isSafeInteger(result[key])) console.log(key,result[key]);
+    }
+    if(result.emailFailures) {
+      console.error('::error::Some weekly emails were not sent. Check the Brevo SMTP key, then run this job again. Only the missing emails are sent.');
+      process.exitCode=1;
     }
     if(result.backlog) console.warn('::warning::Backlog remains. Review before running another catch-up batch.');
   }).catch(error=>{ console.error(error.message); process.exitCode=1; });
