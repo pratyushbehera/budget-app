@@ -4,6 +4,7 @@ import { format } from "date-fns";
 import { MoreHorizontal, Wallet } from "lucide-react";
 import { Sheet } from "../../../shared/components/Sheet";
 import { categoryIconMap } from "../../../shared/utils/categoryIconMap";
+import { isValidAmount } from "../../../shared/utils/isValidAmount";
 import { uid } from "../../../shared/utils/generateUid";
 import { useAddTransaction } from "../../../services/transactionApi";
 import { useAccounts } from "../../../services/accountApi";
@@ -12,6 +13,7 @@ import { useGroup } from "../../../services/groupApi";
 import { useCreateRecurringRules } from "../../../services/recurringApi";
 import { useToast } from "../../../contexts/ToastContext";
 import { useSplitCalculation } from "../hooks/useSplitCalculation";
+import { SplitFields } from "./SplitFields";
 
 export function AddTransaction({ onClose, groupId: fixedGroup }) {
   const user = useSelector(s => s.auth.user);
@@ -40,7 +42,7 @@ export function AddTransaction({ onClose, groupId: fixedGroup }) {
   const category = selected ? categories.find(c => c._id === selected) : quick[0];
   const income = !groupId && category?.type === "Income";
   const accountId = account || (!groupId && accounts.data?.find(a => a.isDefault)?._id) || "";
-  const valid = /^\d+(\.\d{1,2})?$/.test(amount) && Number(amount) > 0 && Number.isSafeInteger(Math.round(Number(amount) * 100));
+  const valid = isValidAmount(amount);
   const ready = valid && user && date && (groupId ? split.isSplitValid &&
     split.splitDetails.some(s => s.userId === paidBy) : category);
   const title = groupId ? `${group.data?.name || "Group"  } · Add expense` : income ? "Add income" : "Add expense";
@@ -84,28 +86,9 @@ export function AddTransaction({ onClose, groupId: fixedGroup }) {
         value={amount} onChange={e => setAmount(e.target.value)} /></label>
       {amount && !valid && <p role="alert">Enter a positive amount with up to two decimal places.</p>}
       {groupId ? group.error ? <button type="button" onClick={() => group.refetch()}>Retry loading group</button> :
-        group.isLoading ? <p>Loading group…</p> : <>
-          <label>Paid by<select name="paidBy" value={paidBy || ""} onChange={e => { setPayer(e.target.value); setAccount(""); }}>
-            {split.splitDetails.map(s => <option key={s.userId} value={s.userId}>
-              {s.userId === user?._id ? "You" : members.find(m => m.userId?._id === s.userId)?.userId.firstName || s.email}
-            </option>)}
-          </select></label>
-          <div className="split">
-            <label>Split · {split.splitDetails.length} people<select aria-label="Split method" value={split.splitMode} onChange={e => split.setSplitMode(e.target.value)}>
-              <option value="equal">Equally</option><option value="exact">Exact amounts</option><option value="percent">Percentages</option>
-            </select></label>
-            {split.splitDetails.map((s, i) => {
-              const name = s.userId === user?._id ? "You" : members.find(m => m.userId?._id === s.userId)?.userId.firstName || s.email;
-              return <div key={s.userId}><span>{name}</span>
-                {split.splitMode !== "equal" && <input aria-label={`${name  } ${  split.splitMode}`} inputMode="decimal"
-                  value={split.splitMode === "exact" ? s.amount : s.percent}
-                  onChange={e => (split.splitMode === "exact" ? split.updateExact : split.updatePercent)(i, e.target.value)} />}
-                {split.splitMode !== "exact" && <b>{split.isSplitValid ? `₹${  s.amount.toFixed(2)}` : "—"}</b>}
-              </div>;
-            })}
-            {valid && !split.isSplitValid && <p role="alert">{split.splitMode === "percent" ? "Percentages must total 100%." : "Shares must match the amount."}</p>}
-          </div>
-        </> : isLoading ? <p>Loading categories…</p> : error ? <p role="alert">Could not load categories.</p> :
+        group.isLoading ? <p>Loading group…</p> :
+          <SplitFields split={split} members={members} userId={user?._id} paidBy={paidBy} valid={valid}
+            onPayer={value => { setPayer(value); setAccount(""); }} /> : isLoading ? <p>Loading categories…</p> : error ? <p role="alert">Could not load categories.</p> :
         !categories.length ? <p>Create a category in Menu → Categories to record a personal transaction.</p> :
           <>
             <div className="categories">

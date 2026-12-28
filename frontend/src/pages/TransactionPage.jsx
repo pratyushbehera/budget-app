@@ -4,22 +4,30 @@ import { useNavigate, useOutletContext } from "react-router-dom";
 import { useSelector } from "react-redux";
 import { useTransaction } from "../services/transactionApi";
 import { useAccounts } from "../services/accountApi";
-import { useRecurringRules } from "../services/recurringApi";
 import { formatCurrency } from "../shared/utils/formatCurrency";
 import { isIncome } from "../shared/utils/isIncome";
 import { ActivityRow } from "../features/transactions/components/ActivityRow";
 import { EditTransaction } from "../features/transactions/components/EditTransaction";
 import { DeleteTransaction } from "../features/transactions/components/DeleteTransaction";
-import { RecurringDrawer } from "../features/recurring/components/RecurringDrawer";
+import { RecurringSheet } from "../features/recurring/components/RecurringSheet";
 import { DateRangePicker } from "../shared/components/DateRangePicker";
 import { Sheet } from "../shared/components/Sheet";
+import { ShowMore } from "../shared/components/ShowMore";
+
+function groupByDay(rows) {
+  const days = new Map();
+  rows.forEach(row => {
+    if (!days.has(row.date)) days.set(row.date, []);
+    days.get(row.date).push(row);
+  });
+  return [...days];
+}
 
 export default function TransactionPage() {
   const { selectedMonth: month, startDate, endDate } = useSelector(s => s.app);
   const categories = useSelector(s => s.category.category) || [];
   const { data: accounts = [] } = useAccounts();
   const { data: rows = [], isLoading, error, refetch } = useTransaction({ month, startDate, endDate });
-  const { data: rules = [] } = useRecurringRules();
   const { add } = useOutletContext();
   const navigate = useNavigate();
   const [query, search] = useState("");
@@ -31,14 +39,6 @@ export default function TransactionPage() {
     (!category || r.category === category) &&
     (`${r.category  } ${  r.notes || ""}`).toLowerCase().includes(query.trim().toLowerCase()),
   ), [rows, query, category]);
-  const byDay = useMemo(() => {
-    const map = new Map();
-    filtered.forEach(row => {
-      if (!map.has(row.date)) map.set(row.date, []);
-      map.get(row.date).push(row);
-    });
-    return [...map];
-  }, [filtered]);
   const hasFilter = category || query.trim();
 
   return <>
@@ -62,11 +62,11 @@ export default function TransactionPage() {
         {isLoading ? <p>Loading activity…</p> : error ? <button onClick={() => refetch()}>Retry loading activity</button> :
           !filtered.length && (hasFilter ? <p>No transactions match your filters.</p> :
             <button className="row" onClick={add}>No activity this period. Add a transaction</button>)}
-        {byDay.map(([date, entries]) => <div key={date}>
+        <ShowMore key={`${month}|${startDate}|${endDate}|${category}|${query}`} items={filtered} step={20} label="transactions">{shown => groupByDay(shown).map(([date, entries]) => <div key={date}>
           <h2>{new Date(`${date  }T12:00:00`).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })}</h2>
           {entries.map(row => <ActivityRow key={row.id} tx={row} accounts={accounts} categories={categories}
             format={formatCurrency} onClick={item => { setTx(item); setModal("detail"); }} />)}
-        </div>)}
+        </div>)}</ShowMore>
       </article>
     </div>
     {modal === "detail" && <Sheet title={tx.notes || tx.category} onClose={close}>
@@ -80,6 +80,6 @@ export default function TransactionPage() {
     </Sheet>}
     {modal === "edit" && <EditTransaction transaction={tx} onClose={close} />}
     {modal === "delete" && <DeleteTransaction transaction={{ ...tx, amount: tx.groupAmount ?? tx.amount }} onClose={close} />}
-    <RecurringDrawer open={modal === "rules"} onClose={close} rules={rules} />
+    {modal === "rules" && <RecurringSheet onClose={close} />}
   </>;
 }
