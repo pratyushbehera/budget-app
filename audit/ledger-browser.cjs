@@ -193,6 +193,23 @@ module.exports = async function checkBrowser({ app, server, token, user, friends
     await bills.filter({hasText:"₹199"}).waitFor();
     await expectText("₹946.41");
     console.log("PASS mobile bill creation, forecast, subscription toggle and reload");
+    await bills.click();
+    await schedule.getByRole("button",{name:/^Add Music plan .* to transactions$/}).click();
+    await schedule.getByLabel(/^Amount for Music plan/).fill("205");
+    assert.equal(await schedule.evaluate(el=>el.scrollWidth<=el.clientWidth),true);
+    if(process.env.CAPTURE) await page.screenshot({path:process.env.CAPTURE+"/BillPayment.png",animations:"disabled"});
+    await schedule.getByRole("button",{name:/^Save Music plan/}).click();
+    await schedule.getByText(/No bills due this month/).waitFor();
+    await click("Close");
+    await page.getByText("Payments to approve").waitFor({state:"hidden"});
+    await expectText("₹741.41");
+    const music = await Transaction.find({userId:user.id,notes:"Recurring: Music plan"});
+    assert.deepEqual(music.map(tx=>tx.amount),[205]);
+    // Later checks expect the balances from before this payment.
+    await Transaction.deleteOne({_id:music[0]._id});
+    await page.reload();
+    await expectText("₹946.41");
+    console.log("PASS bill added to transactions from the dashboard and cleared from Home");
     await require("./import-browser.cjs")({page,click,expectText});
     await require("./history-browser.cjs")({page,click,user,food});
   } finally {await browser.close();}

@@ -35,6 +35,7 @@ router.delete('/recurring-rules/:id', protect, deleteRecurringRule);
 
 router.get('/v1/bills', protect, require('../controllers/recurringController').bills);
 router.put('/v1/bills/:id', protect, require('../controllers/recurringController').classifyBill);
+router.post('/v1/bills/:id/record', protect, require('../controllers/recurringController').recordBill);
 
 router.post('/recurring-cron-run', cronAuth, async (req, res) => {
   const { runRecurringCron } = require('../jobs/recurringCron');
