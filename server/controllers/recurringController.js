@@ -43,19 +43,10 @@ exports.getRecurringInstances = async (req, res) => {
   }
 };
 
-exports.approveRecurringInstance = async (req, res) => {
+// Home approvals and the bills sheet both record through here, so one occurrence posts once.
+async function recordPayment(req, res, instance) {
   try {
-    const { id } = req.params;
     const { amount, date } = req.body;
-
-    const instance = await RecurringInstance.findById(id);
-    if (!instance || instance.status !== 'pending') {
-      return res.status(400).json({ message: 'Invalid instance' });
-    }
-
-    if (instance.userId.toString() !== req.user.id) {
-      return res.status(403).json({ message: 'Unauthorized' });
-    }
 
     // A prior attempt may have committed the payment before the instance update failed.
     const recorded = await Transaction.findOne({
@@ -105,6 +96,8 @@ exports.approveRecurringInstance = async (req, res) => {
     });
 
     tx.posting = await postingFor(tx, req.user.id, req.body.accountId, true);
+    // An upcoming bill gets its instance only once the payment is known to be valid.
+    if (instance.isNew) await instance.save();
     await tx.save();
     instance.status = 'approved';
     instance.transactionId = tx._id;
@@ -114,6 +107,24 @@ exports.approveRecurringInstance = async (req, res) => {
   } catch (err) {
     if (err.status === 400) return res.status(400).json({ message: err.message });
     if (err.code === 11000) return res.status(409).json({ message: 'Recurring payment already recorded' });
+    reportError('Approve recurring error:', err);
+    res.status(500).json({ message: err.message });
+  }
+}
+
+exports.approveRecurringInstance = async (req, res) => {
+  try {
+    const instance = await RecurringInstance.findById(req.params.id);
+    if (!instance || instance.status !== 'pending') {
+      return res.status(400).json({ message: 'Invalid instance' });
+    }
+
+    if (instance.userId.toString() !== req.user.id) {
+      return res.status(403).json({ message: 'Unauthorized' });
+    }
+
+    await recordPayment(req, res, instance);
+  } catch (err) {
     reportError('Approve recurring error:', err);
     res.status(500).json({ message: err.message });
   }
@@ -351,4 +362,23 @@ exports.classifyBill = async (req, res) => {
     { $set:{ subscription:req.body.subscription } });
   if (!result.matchedCount) return res.status(404).json({ message:'Bill unavailable' });
   res.json({ ok:true });
+};
+
+// Record one scheduled bill, including one the recurring job has not reached yet.
+exports.recordBill = async (req, res) => {
+  const { dueDate } = req.body || {};
+  if (!validDate(dueDate) || !require('mongoose').isObjectIdOrHexString(req.params.id))
+    return res.status(400).json({ message:'Invalid bill' });
+  const userId = req.user.id;
+  const rule = await RecurringRule.findOne({ _id:req.params.id, userId, type:'expense', isActive:true });
+  if (!rule) return res.status(404).json({ message:'Bill unavailable' });
+  const instance = await RecurringInstance.findOne({ recurringRuleId:rule._id, dueDate });
+  if (instance && instance.status !== 'pending')
+    return res.status(409).json({ message:`This bill was already ${instance.status === 'approved' ? 'recorded' : 'skipped'}` });
+  // Only dates the forecast lists can be recorded.
+  if (!forecast([rule], instance ? [instance] : [], dueDate, dueDate).length)
+    return res.status(400).json({ message:'No bill is due on that date' });
+  await recordPayment(req, res, instance || new RecurringInstance({
+    recurringRuleId:rule._id, userId, dueDate, amount:rule.amount,
+  }));
 };

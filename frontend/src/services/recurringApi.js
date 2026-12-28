@@ -123,3 +123,14 @@ export function useClassifyBill() {
     onSuccess: () => cache.invalidateQueries({ queryKey: ["recurring"] }),
   });
 }
+
+export function useRecordBill() {
+  const cache = useQueryClient();
+  return useMutation({
+    mutationFn: ({ ruleId, dueDate, amount, date }) =>
+      api.post(`/api/v1/bills/${ruleId}/record`, { dueDate, amount, date }),
+    // A refusal usually means the bill was settled elsewhere, so reload in both cases.
+    onSettled: () => Promise.all(["recurring", "transactions", "dashboard", "accounts"]
+      .map(key => cache.invalidateQueries({ queryKey: [key] }))),
+  });
+}
