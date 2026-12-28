@@ -308,6 +308,18 @@ Object.assign(fixtures,{
   await page.evaluate(()=>localStorage.removeItem("auth-token"));
   const sent=[];
   page.on("request",req=>{if(req.method()==="POST")sent.push([new URL(req.url()).pathname,req.postDataJSON()]);});
+  await page.route("**/api/auth/signup",route=>route.fulfill({status:201,json:{message:"Account created. Please verify your email."}}));
+  await page.goto(origin+"/");
+  await page.getByRole("button",{name:"Create account",exact:true}).click();
+  for(const [id,value] of [["name","Alex Roy"],["email","alex@example.test"],["password","secret1"],["confirmPassword","secret1"]])
+    await page.locator("#"+id+":visible").fill(value);
+  await click("Sign up");
+  await page.waitForURL(origin+"/verify-email");
+  await page.getByText("Account created",{exact:true}).waitFor();
+  assert.equal(await page.getByLabel("Email").inputValue(),"alex@example.test");
+  assert.deepEqual(sent.map(([path])=>path),["/api/auth/signup"],"Sign-up already sent the code");
+  sent.length=0;
+  await page.evaluate(()=>history.replaceState(null,""));
   await page.goto(origin+"/verify-email");
   await page.getByLabel("Email").pressSequentially("alex@example.test");
   await page.getByLabel("Verification code").pressSequentially("12 34-567");

@@ -15,6 +15,7 @@ export default function VerifyEmailPage() {
   const { addToast } = useToast();
 
   const knownEmail = location.state?.email || "";
+  const codeRequested = Boolean(location.state?.codeRequested);
   const [email, setEmail] = useState(knownEmail);
   const [otp, setOtp] = useState("");
 
@@ -26,10 +27,11 @@ export default function VerifyEmailPage() {
 
   /**
    * Auto-send OTP once when page loads
-   * (only for the address carried over from login, never one being typed)
+   * (only for the address carried over from login, never one being typed.
+   * Sign-up has already sent a code, and a second one would cancel it.)
    */
   useEffect(() => {
-    if (!knownEmail || hasAutoSentRef.current) return;
+    if (!knownEmail || codeRequested || hasAutoSentRef.current) return;
 
     hasAutoSentRef.current = true;
 
@@ -58,7 +60,7 @@ export default function VerifyEmailPage() {
           autoHide: false,
         });
       });
-  }, [knownEmail, addToast, resendMutation]);
+  }, [knownEmail, codeRequested, addToast, resendMutation]);
 
   const handleVerify = async (e) => {
     e.preventDefault();
