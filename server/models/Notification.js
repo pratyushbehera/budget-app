@@ -24,6 +24,8 @@ const NotificationSchema = new mongoose.Schema(
     relatedId: {
       type: mongoose.Schema.Types.ObjectId, // Could be TransactionId or GroupId
     },
+    // Set while a weekly insight email is being sent and kept once it is out. Cleared if sending fails.
+    emailedAt: Date,
     isRead: {
       type: Boolean,
       default: false,

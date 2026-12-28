@@ -18,6 +18,8 @@ const UserSchema = new mongoose.Schema(
     resetPasswordExpire: Date,
 
     isVerified: { type: Boolean, default: false },
+    // The weekly spending email. Changed with the switch in Settings.
+    weeklyEmail: { type: Boolean, default: true },
     emailOtp: String,
     emailOtpExpire: Date,
     emailOtpAttempts: { type: Number, default: 0 },
