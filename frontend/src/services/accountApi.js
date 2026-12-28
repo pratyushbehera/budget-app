@@ -46,3 +46,42 @@ export function useAdjustments(accountId, enabled) {
     getNextPageParam: ({ adjustments }) => adjustments.at(-1)?.sequence > 1 ? adjustments.at(-1).sequence : undefined,
   });
 }
+
+export function useAccountHistory(accountId, { month, categoryId }) {
+  const userId = useSelector(s => s.auth.user?._id);
+  return useQuery({
+    queryKey: ["account-history", userId, accountId, month, categoryId],
+    enabled: !!userId,
+    staleTime: 0,
+    queryFn: () => {
+      const params = new URLSearchParams();
+      if (month) params.append("month", month);
+      if (categoryId) params.append("categoryId", categoryId);
+      return api.get(`${base}/${accountId}/history?${params}`);
+    },
+  });
+}
+
+export function useHistoryBatches(accountId, enabled) {
+  const userId = useSelector(s => s.auth.user?._id);
+  return useInfiniteQuery({
+    queryKey: ["history-batches", userId, accountId],
+    enabled: !!userId && enabled,
+    initialPageParam: "",
+    queryFn: ({ pageParam }) => api.get(`${base}/${accountId}/history/batches${pageParam ? `?before=${pageParam}` : ""}`),
+    getNextPageParam: ({ batches }) => batches.length === 20 ? batches.at(-1)._id : undefined,
+  });
+}
+
+export function useHistoryAction(accountId) {
+  const cache = useQueryClient();
+  return useMutation({
+    retry: false,
+    mutationFn: ({ undo, body }) => undo
+      ? api.put(`${base}/${accountId}/history/batches/${undo}/undo`)
+      : api.post(`${base}/${accountId}/history`, body),
+    onSuccess: () => Promise.all(["account-history", "history-batches", "accounts", "transactions"].map(key =>
+      cache.invalidateQueries({ queryKey: [key] }),
+    )),
+  });
+}

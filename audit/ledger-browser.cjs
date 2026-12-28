@@ -194,5 +194,6 @@ module.exports = async function checkBrowser({ app, server, token, user, friends
     await expectText("₹946.41");
     console.log("PASS mobile bill creation, forecast, subscription toggle and reload");
     await require("./import-browser.cjs")({page,click,expectText});
+    await require("./history-browser.cjs")({page,click,user,food});
   } finally {await browser.close();}
 };

@@ -35,6 +35,7 @@ function ready() {
       require('./models/Budget').Transaction.init(),
       require('./models/Account').init(),
       require('./models/Transfer').init(),
+      require('./models/HistoryBatch').init(),
       require('./models/Recurring').RecurringInstance.init(),
     ])).catch(error => {
       initialization = null;

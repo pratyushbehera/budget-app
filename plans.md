@@ -1,6 +1,6 @@
 # FinPal roadmap
 
-**Next candidate · Phase 14** — Proposed, awaiting scope confirmation. No Phase 14 implementation has started. Phases 15–18 are suggestions in priority order. A phase number does not imply release approval.
+**In review · Phase 14** — Built on `claude/project-thread-08b4lu`. Not merged or deployed. Phases 15–18 are suggestions in priority order. A phase number does not imply release approval.
 
 ## Starting point on main
 
@@ -12,10 +12,12 @@ Read [agents.md](agents.md), [implementation notes](audit/IMPLEMENTATION.md) and
 
 **Why first** — Existing users need to organize their history without counting money already reflected in today's balance twice.
 
-- [ ] Start from an account. Filter unassigned personal transactions by month and category, select a batch and preview the count, signed total and resulting balance.
-- [ ] Decide how to represent history already covered by an opening balance. Recommend preserving today's balance by default. Require explicit confirmation for any balance change and explain its effect on savings progress.
-- [ ] Recheck ownership, amounts and eligibility on the server. Exclude transfers, settlements, adjustments, group entries and previously linked rows. Reject stale selections and make retries safe.
-- [ ] Record each batch and support undo without overwriting later edits. Show conflicts for review.
+- [x] Start from an account. Filter unassigned personal transactions by month and category, select a batch and preview the count, signed total and resulting balance.
+- [x] Decide how to represent history already covered by an opening balance. Recommend preserving today's balance by default. Require explicit confirmation for any balance change and explain its effect on savings progress.
+- [x] Recheck ownership, amounts and eligibility on the server. Exclude transfers, settlements, adjustments, group entries and previously linked rows. Reject stale selections and make retries safe.
+- [x] Record each batch and support undo without overwriting later edits. Show conflicts for review.
+
+**Decision (28 Dec 2026)** — The owner chose to keep today's balance unchanged. No option to change it is offered. Only entries dated up to the day the account was added are eligible. See [linking rules](audit/PHASE-2.md) and [tests](audit/history.cjs).
 
 **Acceptance example** — Starting at ₹10,000, linking an earlier ₹500 expense already covered by that balance leaves ₹10,000. A retry has no effect. Undo restores the unassigned row. Spending, rollover and reports stay identical throughout. Test mixed income and expense, concurrent edits and another user's IDs.
 

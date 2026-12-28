@@ -1,5 +1,6 @@
 const router = require('express').Router();
 const controller = require('../controllers/accountController');
+const history = require('../controllers/historyController');
 router.use(require('../middleware/authMiddleware'));
 router.get('/', controller.list);
 router.post('/', controller.create);
@@ -7,6 +8,10 @@ router.put('/:id', controller.update);
 router.put('/:id/default', controller.choose);
 router.get('/:id/adjustments', controller.adjustments);
 router.post('/:id/adjustments', controller.reconcile);
+router.get('/:id/history', history.list);
+router.post('/:id/history', history.link);
+router.get('/:id/history/batches', history.batches);
+router.put('/:id/history/batches/:batchId/undo', history.undo);
 router.get('/transfers', controller.history);
 router.post('/transfers', controller.transfer);
 router.put('/transfers/:id/reverse', controller.reverse);

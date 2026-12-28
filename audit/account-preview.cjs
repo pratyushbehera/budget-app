@@ -13,7 +13,7 @@ function inventory(rows) {
       const owner = id(tx.paidBy || tx.userId);
       if (id(tx.posting.userId) !== owner || !id(tx.posting.accountId) ||
           !Number.isSafeInteger(tx.posting.deltaPaise) ||
-          Math.abs(tx.posting.deltaPaise) !== paise(tx.amount) ||
+          Math.abs(tx.posting.deltaPaise) !== (tx.posting.historyBatchId ? 0 : paise(tx.amount)) ||
           (tx.groupId && tx.posting.deltaPaise > 0)) counts.review++;
       else counts.linked++;
     } else if (tx.groupId) counts.groupConfirmation++;
