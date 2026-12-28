@@ -148,6 +148,9 @@ module.exports = async function checkBrowser({ app, server, token, user, friends
     await click("Six-month trend");
     await trend.getByText("₹53.59",{exact:true}).waitFor();
     await click("Close");
+    for (const button of await page.locator(".fp-accounts-title button").all()) {
+      assert.ok(await button.evaluate(el=>el.scrollWidth<=el.clientWidth), "Account action overflows");
+    }
     assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
     if (process.env.CAPTURE) {
       await page.setViewportSize({width:360,height:1200});

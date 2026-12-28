@@ -363,7 +363,7 @@
 .fp-invite .fp-actions,.fp-accounts-title { flex-wrap:wrap; }
 .fp-developer summary { cursor:pointer; min-height:40px; }
 .fp-developer pre { overflow:auto; max-width:100%; font-size:12px; }
-.fp-ui .fp-accounts-title button { gap:4px; font-size:14px; }
+.fp-ui .overview .fp-accounts-title button { width:auto; min-width:44px; gap:4px; font-size:14px; }
 .fp-ui button.fp-setup { text-align:left; width:100%; display:grid; justify-content:start; gap:8px; line-height:1.5; }
 .fp-setup b { color:var(--mint); }
 .fp-recover { min-height:100dvh; display:grid; place-content:center; gap:16px; padding:24px; text-align:center; }
