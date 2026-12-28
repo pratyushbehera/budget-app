@@ -1,5 +1,5 @@
 // Follows the profile page's Claude Desktop steps against disposable local services.
-// Build the frontend with VITE_BACKEND_URL='' and VITE_MCP_URL=http://localhost:3001/api/mcp/sse first.
+// Build the frontend with VITE_BACKEND_URL='' first, so the page points at this local server.
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const os = require('node:os');
@@ -11,10 +11,8 @@ const { createRequire } = require('node:module');
 const { chromium } = require('playwright');
 const root = path.resolve(__dirname, '..');
 const serverRequire = createRequire(path.join(root, 'server/package.json'));
-const mcpRequire = createRequire(path.join(root, 'mcp-server/package.json'));
-const { Client } = mcpRequire('@modelcontextprotocol/sdk/client/index.js');
-const { StdioClientTransport } = mcpRequire('@modelcontextprotocol/sdk/client/stdio.js');
-const MCP_PORT = 3001;
+const { Client } = serverRequire('@modelcontextprotocol/sdk/client/index.js');
+const { StdioClientTransport } = serverRequire('@modelcontextprotocol/sdk/client/stdio.js');
 
 async function until(check, message) {
   for (let i = 0; i < 150; i++) {
@@ -24,21 +22,11 @@ async function until(check, message) {
   throw new Error(message);
 }
 
-// Reports the status a client would see if the connector were served from this host name.
-function statusFor(host, headers = {}) {
-  return new Promise((resolve, reject) => {
-    const req = require('node:http').get({
-      host: '127.0.0.1', port: MCP_PORT, path: '/api/mcp/sse', headers: { host, ...headers },
-    }, res => { resolve(res.statusCode); req.destroy(); });
-    req.on('error', reject);
-  });
-}
-
 async function run() {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'finpal-connector-'));
   const mongoPort = 30000 + Math.floor(Math.random() * 20000);
   const children = [];
-  let browser, server, client;
+  let browser, server, client, local;
   const mongoose = serverRequire('mongoose');
   try {
     children.push(spawn(process.env.MONGOD || 'mongod', ['--dbpath', dir, '--bind_ip', '127.0.0.1',
@@ -68,25 +56,12 @@ async function run() {
       firstName, lastName: 'Sample', email: firstName.toLowerCase() + '@example.test', password, isVerified: true,
     })));
 
-    // API_TOKEN belongs to another account. A remote caller must never be given it.
     const other = serverRequire('jsonwebtoken').sign({ id: dev.id }, process.env.JWT_SECRET, { expiresIn: '24h' });
-    const mcp = spawn(process.execPath, ['api/index.js'], {
-      cwd: path.join(root, 'mcp-server'), stdio: ['ignore', 'pipe', 'inherit'],
-      env: { ...process.env, PORT: String(MCP_PORT), API_URL: origin + '/api', API_TOKEN: other },
-    });
-    children.push(mcp);
-    let out = '';
-    mcp.stdout.on('data', data => { out += data; });
-    await until(() => {
-      assert.equal(mcp.exitCode, null, 'Connector exited during startup');
-      return out.includes('running on port');
-    }, 'Connector startup timeout');
-
-    const auth = { authorization: 'Bearer placeholder' };
-    assert.equal(await statusFor('finpal-mcp-production.up.railway.app', auth), 200);
-    assert.equal(await statusFor('unknown.example.test', auth), 403);
-    assert.equal(await statusFor('localhost'), 401);
-    console.log('PASS published address accepted, unknown address refused, missing key refused');
+    const plain = (method, headers) => fetch(origin + '/api/mcp', { method, headers }).then(res => res.status);
+    assert.equal(await plain('POST'), 401);
+    assert.equal(await plain('POST', { Authorization: 'Bearer fpk_unknown' }), 401);
+    assert.equal(await plain('GET', { Authorization: 'Bearer ' + other }), 405);
+    console.log('PASS missing and unknown keys refused');
 
     browser = await chromium.launch({ executablePath: process.env.CHROMIUM, args: ['--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1'] });
     const page = await browser.newPage({ deviceScaleFactor: 2 });
@@ -118,14 +93,25 @@ async function run() {
       assert.ok(!result.isError, name + ': ' + body);
       return body;
     };
-    await call('add_transaction', { amount: 250, type: 'expense', category: 'Food', note: 'Connector check' });
-    assert.match(await call('get_transactions'), /Connector check/);
-    assert.match(await call('get_total_spent'), /: 250$/);
-    await call('get_categories');
     const { Transaction } = require('../server/models/Budget');
-    const rows = await Transaction.find().lean();
-    assert.deepEqual(rows.map(row => String(row.userId)), [mira.id]);
-    console.log(`PASS connected with ${tools.length} tools; ₹250 expense saved to and read from the signed-in account only`);
+    await call('add_transaction', { amount: 250, type: 'expense', category: 'Food', note: 'Connector check' });
+    await call('add_transaction', { amount: 40, type: 'expense', category: 'Food', note: 'To delete' });
+    const [saved, extra] = await Transaction.find().sort({ amount: -1 }).lean();
+    assert.deepEqual([saved, extra].map(row => String(row.userId)), [mira.id, mira.id]);
+    await call('update_transaction', { transactionId: saved.id, amount: 300 });
+    await call('delete_transaction', { transactionId: extra.id });
+    const listed = JSON.parse(await call('get_transactions'));
+    assert.deepEqual(listed.map(row => [row.amount, row.notes]), [[300, 'Connector check']]);
+    await call('set_budget', { category: 'Food', amount: 1000 });
+    assert.match(await call('get_budget_status', { category: 'Food' }), /300.*1000|1000.*300/);
+    assert.match(await call('get_total_spent'), /: 300$/);
+    assert.deepEqual(JSON.parse(await call('get_category_breakdown')), { Food: 300 });
+    assert.match(await call('get_spending_trend'), /300/);
+    assert.match(await call('get_categories'), /Food/);
+    const invalid = await client.callTool({ name: 'get_transactions', arguments: { month: 'soon' } });
+    assert.ok(invalid.isError);
+    assert.match(invalid.content[0].text, /Invalid month/);
+    console.log('PASS all 10 tools work through the pasted configuration and change only the signed-in account');
 
     const key = entry.env.AUTH_HEADER.slice(7);
     const api = async (method, route, token, status, body) => {
@@ -149,6 +135,15 @@ async function run() {
     await api('DELETE', 'auth/dev-key/not-an-id', other, 404);
     assert.deepEqual(await api('GET', 'auth/dev-key', other, 200), []);
     await call('get_categories');
+
+    local = new Client({ name: 'connector-check', version: '1.0.0' });
+    await local.connect(new StdioClientTransport({
+      command: process.execPath, args: [path.join(root, 'mcp-server/stdio.js')], cwd: dir, stderr: 'ignore',
+      env: { API_URL: origin + '/api', API_TOKEN: key },
+    }));
+    const viaStdio = await local.callTool({ name: 'get_total_spent', arguments: {} });
+    assert.match(viaStdio.content[0].text, /: 300$/);
+    console.log('PASS local stdio entry reads the same account');
     console.log('PASS only a hash is stored; old one-year keys refused; a key cannot manage the account; another user cannot revoke it');
 
     const shot = async (name, target) => {
@@ -167,10 +162,10 @@ async function run() {
     await shot('revoke-confirm', 'dialog[open]');
     await page.locator('dialog').getByRole('button', { name: 'Revoke', exact: true }).click();
     await page.locator('.fp-key').waitFor({ state: 'detached' });
-    const refused = await client.callTool({ name: 'get_categories', arguments: {} });
-    assert.ok(refused.isError);
-    assert.match(refused.content[0].text, /no longer valid/);
-    console.log('PASS revoked in Settings; the open Claude connection lost access:', refused.content[0].text);
+    const refused = await client.callTool({ name: 'get_categories', arguments: {} }).then(
+      result => result.isError && result.content[0].text, error => error.message);
+    assert.ok(refused, 'A revoked key still worked');
+    console.log('PASS revoked in Settings; the open Claude connection lost access:', refused);
 
     const session = sign('24h');
     const issue = async () => (await api('POST', 'auth/dev-key', session, 201)).token;
@@ -195,6 +190,7 @@ async function run() {
     console.log('PASS revoking one key keeps the others; password change and reset revoke all; expired keys refused');
   } finally {
     await client?.close().catch(() => {});
+    await local?.close().catch(() => {});
     await browser?.close();
     server?.closeAllConnections();
     server?.close();

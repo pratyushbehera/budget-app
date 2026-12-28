@@ -10,7 +10,7 @@ import dotenv from 'dotenv';
 dotenv.config();
 
 async function run() {
-    const server = getServer({});
+    const server = getServer();
     const transport = new StdioServerTransport();
 
     // Restore the real stdout for the MCP transport

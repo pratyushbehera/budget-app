@@ -64,10 +64,5 @@ jobs:
           name: finpal-web-same-origin
           path: frontend/dist/
           retention-days: 7
-      - name: Build with a local connector address
-        run: npm run build --prefix frontend
-        env:
-          VITE_BACKEND_URL: ''
-          VITE_MCP_URL: http://localhost:3001/api/mcp/sse
       - name: Follow the Claude Desktop setup steps
         run: node audit/connector.cjs

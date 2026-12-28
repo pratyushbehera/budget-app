@@ -26,7 +26,7 @@ const profileSchema = yup.object().shape({
     ),
 });
 
-const MCP_URL = import.meta.env.VITE_MCP_URL || "https://finpal-mcp-production.up.railway.app/api/mcp/sse";
+const MCP_URL = `${import.meta.env.VITE_BACKEND_URL || window.location.origin}/api/mcp`;
 
 const day = date => new Date(date).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
 
@@ -73,7 +73,7 @@ function DeveloperSettings() {
   };
 
   const config = JSON.stringify({ mcpServers: { finpal: {
-    command: "npx", args: ["-y", "mcp-remote", MCP_URL, "--header", "Authorization:${AUTH_HEADER}"],
+    command: "npx", args: ["-y", "mcp-remote", MCP_URL, "--header", "Authorization:${AUTH_HEADER}", "--no-oauth"],
     env: { AUTH_HEADER: `Bearer ${devKey}` },
   } } }, null, 2);
   async function copy(value) {
