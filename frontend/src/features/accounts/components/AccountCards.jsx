@@ -73,19 +73,22 @@ export function AccountCards({ format, hidden }) {
   const save = request => action.mutate(request, { onSuccess: close });
   const account = sheet?._id ? sheet : null;
   return <>
-    <div className="heading">
+    <div className="heading fp-accounts-title">
       <h2>Accounts</h2>
       {accounts.length > 1 && <button onClick={() => setSheet("transfer")}>Transfer</button>}
-      {!error && !isLoading && <button aria-label="Add account" onClick={() => setSheet("new")}><Plus /></button>}
+      {!error && !isLoading && <button aria-label="Add account" onClick={() => setSheet("new")}><Plus />Add account</button>}
     </div>
-    {isLoading ? <p>Loading accounts…</p> : error ? <button onClick={() => refetch()}>Retry loading accounts</button> :
+    {isLoading ? <p>Loading accounts…</p> : error ? <div className="panel"><p>Accounts unavailable. Your existing records are unchanged.</p><button onClick={() => refetch()}>Retry loading accounts</button></div> :
       accounts.length ? <div className="accounts">{accounts.map(item =>
         <button className="break-words [overflow-wrap:anywhere]" key={item._id} onClick={() => setSheet(item)}>
           <span>{item.type === "bank" ? <Landmark /> : <Wallet />}{item.name}</span>
           <strong>{format(item.balancePaise / 100)}</strong>
           {item.goal && <Goal account={item} hidden={hidden} format={format} />}
         </button>,
-      )}</div> : <button className="row" onClick={() => setSheet("new")}>Set up a bank account, wallet or cash</button>}
+      )}</div> : <button className="panel fp-setup" onClick={() => setSheet("new")}>
+        <b>Set up a bank account, wallet or cash</b>
+        <small>Start with today’s balance. Earlier transactions stay unassigned, so they won’t be counted twice.</small>
+      </button>}
     {sheet && <Sheet title={account ? "Manage account" : sheet === "transfer" ? "Transfers" : "Add account"} onClose={close}>
       {sheet === "transfer" ? <Transfers accounts={accounts} format={format} save={save} pending={action.isPending} /> : <>
         {account && <>

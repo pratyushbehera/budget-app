@@ -1,3 +1,4 @@
+import { useAuth } from "../../contexts/AuthContext";
 import { LoadingPage } from "../../shared/components/LoadingPage";
 import { Suspense, lazy } from "react";
 import { Routes, Route, Navigate } from "react-router-dom";
@@ -22,17 +23,22 @@ const NotFoundPage = lazy(() => import("@pages/NotFoundPage"));
 
 // Protected Route component
 function ProtectedRoute({ children }) {
-  const { isAuthenticated } = useSelector((state) => state.auth);
-  const token = localStorage.getItem("auth-token");
-  return isAuthenticated || token ? children : <Navigate to="/" replace />;
+  const { isAuthenticated, error, refreshUser, logout } = useAuth();
+  if (!localStorage.getItem("auth-token")) return <Navigate to="/" replace />;
+  if (isAuthenticated) return children;
+  if (!error) return <LoadingPage page="your account" />;
+  return <main className="fp-recover">
+    <h1>Couldn’t load your account</h1>
+    <p>Check your connection and try again.</p>
+    <button onClick={refreshUser}>Try again</button>
+    <button onClick={logout}>Sign out</button>
+  </main>;
 }
 
 // Public Route component (redirect to dashboard if already authenticated)
 function PublicRoute({ children }) {
-  const { isAuthenticated } = useSelector((state) => state.auth);
   const token = localStorage.getItem("auth-token");
-
-  return !isAuthenticated && !token ? children : <Navigate to="/dashboard" replace />;
+  return !token ? children : <Navigate to="/dashboard" replace />;
 }
 
 function VerificationRoute({ children }) {

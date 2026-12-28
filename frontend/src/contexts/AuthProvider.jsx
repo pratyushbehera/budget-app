@@ -1,4 +1,5 @@
-import { useEffect } from "react";
+import { useNavigate } from "react-router-dom";
+import { useEffect, useState } from "react";
 import { useCurrentUser, useLogout } from "../services/authApi";
 import { useDispatch, useSelector } from "react-redux";
 import { setUser, logout as logoutAction } from "../features/auth/authSlice";
@@ -7,6 +8,8 @@ import { AuthContext } from "./AuthContext";
 
 export function AuthProvider({ children }) {
   const dispatch = useDispatch();
+  const [expired, setExpired] = useState(false);
+  const navigate = useNavigate();
   const { user, isAuthenticated } = useSelector((state) => state.auth);
 
   const { data: currentUser, isLoading, error, refetch } = useCurrentUser();
@@ -15,19 +18,34 @@ export function AuthProvider({ children }) {
 
   // Sync TanStack Query data with Redux
   useEffect(() => {
-    if (currentUser) {
+    if (currentUser && localStorage.getItem("auth-token")) {
+      setExpired(false);
       dispatch(setUser(currentUser));
     }
   }, [currentUser, dispatch]);
 
-  // Handle authentication errors
   useEffect(() => {
-    if (error?.status === 401) {
-      // Token might be expired, log user out
+    const expire = () => {
+      setExpired(true);
       logoutMutation();
       dispatch(logoutAction());
-    }
-  }, [error, logoutMutation, dispatch]);
+      navigate("/", { replace: true });
+    };
+    const sync = event => {
+      if (event.key === "auth-token" || event.key === null) window.location.reload();
+    };
+    const restore = event => {
+      if (event.persisted) window.location.reload();
+    };
+    window.addEventListener("finpal:expired", expire);
+    window.addEventListener("storage", sync);
+    window.addEventListener("pageshow", restore);
+    return () => {
+      window.removeEventListener("finpal:expired", expire);
+      window.removeEventListener("storage", sync);
+      window.removeEventListener("pageshow", restore);
+    };
+  }, [dispatch, logoutMutation, navigate]);
 
   const login = async () => {
     // This will now be handled by the useLogin hook in components
@@ -44,6 +62,7 @@ export function AuthProvider({ children }) {
   };
 
   const value = {
+    expired,
     user,
     isAuthenticated,
     loading: isLoading,

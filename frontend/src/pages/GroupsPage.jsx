@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useSelector } from "react-redux";
 import { Plus } from "lucide-react";
-import { useAcceptInvite } from "../services/groupApi";
+import { useAcceptInvite, useGroups } from "../services/groupApi";
 import GroupCard from "../features/group/components/GroupCard";
 import CreateGroupModal from "../features/group/components/CreateGroup";
 import Tab from "../shared/components/Tab";
@@ -11,7 +11,7 @@ import Button from "@/shared/system/Button";
 
 const GroupsPage = () => {
   const { user } = useSelector((s) => s.auth);
-  const { groups, loading: isLoading } = useSelector((state) => state.group);
+  const { data: groups = [], isLoading, error, refetch } = useGroups(user?._id);
   const acceptInvite = useAcceptInvite();
   const [showCreate, setShowCreate] = useState(false);
 
@@ -19,6 +19,7 @@ const GroupsPage = () => {
 
   if (isLoading) return <LoadingPage page="group" />;
 
+  if (error) return <div className="fp-ui"><button className="secondary" onClick={() => refetch()}>Retry loading groups</button></div>;
   const pendingGroups = groups.filter((g) => {
     const member = g.members.find((m) => m.email === user?.email);
     return member && member.status === "pending";

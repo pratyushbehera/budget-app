@@ -13,7 +13,11 @@ const loginUser = (credentials) => api.post("/api/auth/login", credentials); // 
 const registerUser = (userData) => api.post("/api/auth/signup", userData);
 
 // GET /auth/me
-const getCurrentUser = () => api.get("/api/auth/me");
+const getCurrentUser = async () => {
+  const user = await api.get("/api/auth/me");
+  if (!user?._id) throw new Error("Could not verify this session.");
+  return user;
+};
 
 // PUT /auth/profile
 const updateUserProfile = (userData) => api.put("/api/auth/profile", userData);
@@ -47,7 +51,7 @@ export const useLogin = () => {
       }
 
       // refresh user data
-      qc.invalidateQueries(["currentUser"]);
+      qc.invalidateQueries({ queryKey: ["currentUser"] });
     },
   });
 };
@@ -65,8 +69,10 @@ export const useCurrentUser = () => {
     queryKey: ["currentUser"],
     queryFn: getCurrentUser,
     enabled: !!localStorage.getItem("auth-token"),
-    staleTime: 5 * 60 * 1000,
-    retry: 1,
+    staleTime: 60000,
+    refetchOnWindowFocus: true,
+    networkMode: "always",
+    retry: (count, err) => err.status !== 401 && navigator.onLine && count < 1,
   });
 };
 
@@ -80,7 +86,7 @@ export const useUpdateProfile = () => {
       if (data.token) {
         localStorage.setItem("auth-token", data.token);
       }
-      qc.invalidateQueries(["currentUser"]);
+      qc.invalidateQueries({ queryKey: ["currentUser"] });
     },
   });
 };
@@ -117,7 +123,7 @@ export const useVerifyEmail = () => {
       if (data.token) {
         localStorage.setItem("auth-token", data.token);
       }
-      qc.invalidateQueries(["currentUser"]);
+      qc.invalidateQueries({ queryKey: ["currentUser"] });
     },
   });
 };

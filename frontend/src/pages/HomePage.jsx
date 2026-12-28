@@ -1,197 +1,48 @@
 import { useEffect, useState } from "react";
-
-import Modal from "@/shared/system/Modal";
-import Button from "@/shared/system/Button";
-
+import { useAuth } from "../contexts/AuthContext";
+import { Moon, Sun } from "lucide-react";
+import { useTheme } from "../contexts/ThemeContext";
+import { Logo } from "../shared/components/Logo";
+import { Sheet } from "../shared/components/Sheet";
 import { Hero } from "../features/landing/components";
-import { AuthLayout } from "../features/auth/layouts/AuthLayout";
-
 import AuthPanel from "../features/landing/components/AuthPanel";
-import {
-  AUTH_VIEWS,
-  AUTH_CONFIG,
-} from "../features/landing/components/authConstants";
-
-const DESKTOP_BREAKPOINT = "(min-width: 1024px)";
+import { AUTH_CONFIG, AUTH_VIEWS } from "../features/landing/components/authConstants";
 
 export default function HomePage() {
-  const [authView, setAuthView] = useState(AUTH_VIEWS.LOGIN);
-  const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
-
-  const currentAuth = AUTH_CONFIG[authView];
-
-  // Close mobile modal when crossing into desktop.
+  const { theme, toggleTheme } = useTheme();
+  const { expired } = useAuth();
+  const [view, setView] = useState(AUTH_VIEWS.LOGIN);
+  const [open, setOpen] = useState(false);
+  const [desktop, setDesktop] = useState(() => window.matchMedia("(min-width: 900px)").matches);
   useEffect(() => {
-    const mediaQuery = window.matchMedia(DESKTOP_BREAKPOINT);
-
-    const handleChange = (event) => {
-      if (event.matches) {
-        setIsAuthModalOpen(false);
-      }
-    };
-
-    mediaQuery.addEventListener("change", handleChange);
-
-    return () => {
-      mediaQuery.removeEventListener("change", handleChange);
-    };
+    const media = window.matchMedia("(min-width: 900px)");
+    const change = () => { setDesktop(media.matches); setOpen(false); };
+    media.addEventListener("change", change);
+    return () => media.removeEventListener("change", change);
   }, []);
-
-  const openAuth = (view) => {
-    setAuthView(view);
-    setIsAuthModalOpen(true);
-  };
-
-  const navigateAuth = (view) => {
-    setAuthView(view);
-  };
-
-  return (
-    <div className="min-h-screen w-full lg:flex">
-      {/* =====================================================
-          LEFT PANEL
-      ====================================================== */}
-      <div
-        className="
-          relative
-          min-h-screen
-          overflow-hidden
-          flex
-          flex-col
-          lg:w-[55%]
-          lg:shrink-0
-          border-r
-          border-gray-200
-          dark:border-gray-800
-        "
-      >
-        {/* Dotted background */}
-        <div
-          aria-hidden="true"
-          className="
-            pointer-events-none
-            absolute
-            inset-0
-            z-0
-            opacity-50
-            dark:opacity-25
-            bg-[radial-gradient(circle,#9ca3af_1.5px,transparent_1.5px)]
-            bg-[size:24px_24px]
-          "
-        />
-
-        <div className="relative z-10 flex flex-1 flex-col">
-          <Hero />
-
-          {/* Mobile auth buttons */}
-          <div className="mt-auto flex gap-3 px-6 pb-8 pt-6 lg:hidden">
-            <Button
-              variant="primary"
-              className="flex-1"
-              onClick={() => openAuth(AUTH_VIEWS.LOGIN)}
-            >
-              Login
-            </Button>
-
-            <Button
-              variant="outline"
-              className="flex-1"
-              onClick={() => openAuth(AUTH_VIEWS.SIGNUP)}
-            >
-              Sign Up
-            </Button>
-          </div>
-        </div>
-      </div>
-
-      {/* =====================================================
-          DESKTOP AUTH
-      ====================================================== */}
-      <div
-        className="
-          hidden
-          min-h-screen
-          flex-1
-          items-center
-          justify-center
-          px-5
-          py-8
-          lg:flex
-        "
-      >
-        <div className="w-full max-w-md">
-          <AuthLayout
-            title={currentAuth.title}
-            subtitle={
-              <>
-                {authView === AUTH_VIEWS.LOGIN && (
-                  <>
-                    New to FinPal?{" "}
-                    <button
-                      type="button"
-                      onClick={() => navigateAuth(AUTH_VIEWS.SIGNUP)}
-                      className="text-primary-500 font-black hover:underline underline-offset-4"
-                    >
-                      Create account
-                    </button>
-                  </>
-                )}
-
-                {authView === AUTH_VIEWS.SIGNUP && (
-                  <>
-                    Already a member?{" "}
-                    <button
-                      type="button"
-                      onClick={() => navigateAuth(AUTH_VIEWS.LOGIN)}
-                      className="text-primary-500 font-black hover:underline underline-offset-4"
-                    >
-                      Sign in
-                    </button>
-                  </>
-                )}
-
-                {authView === AUTH_VIEWS.FORGOT_PASSWORD && (
-                  <>
-                    Remembered it?{" "}
-                    <button
-                      type="button"
-                      onClick={() => navigateAuth(AUTH_VIEWS.LOGIN)}
-                      className="text-primary-500 font-black hover:underline underline-offset-4"
-                    >
-                      Back to sign in
-                    </button>
-                  </>
-                )}
-              </>
-            }
-          >
-            <AuthPanel
-              view={authView}
-              onNavigate={navigateAuth}
-              mode="desktop"
-            />
-          </AuthLayout>
-        </div>
-      </div>
-
-      {/* =====================================================
-          MOBILE AUTH MODAL
-      ====================================================== */}
-      {isAuthModalOpen && (
-        <Modal onClose={() => setIsAuthModalOpen(false)}>
-          <Modal.Header>{currentAuth.title}</Modal.Header>
-
-          <Modal.Body>
-            <div className="w-full max-w-md">
-              <AuthPanel
-                view={authView}
-                onNavigate={navigateAuth}
-                mode="modal"
-              />
-            </div>
-          </Modal.Body>
-        </Modal>
-      )}
+  const config = AUTH_CONFIG[view];
+  const panel = <div className="fp-auth">
+    <AuthPanel view={view} onNavigate={setView} />
+    <div className="fp-switch-auth">{config.subtitle}
+      <button onClick={() => setView(config.switchView)}>{config.switchLabel}</button>
     </div>
-  );
+  </div>;
+  return <div className={`fp-shell fp-entry ${theme === "light" ? "light" : ""}`}>
+    <div className="fp-ui">
+      <header>
+        <div className="flex items-center gap-2 text-xl font-semibold"><Logo />FinPal</div>
+        <button aria-label="Switch theme" onClick={toggleTheme}>{theme === "light" ? <Moon /> : <Sun />}</button>
+      </header>
+      {expired && <p className="panel" role="status">Your session expired. Log in again to continue.</p>}
+      <main>
+        <Hero />
+        {desktop ? <section className="panel fp-auth-card"><h2>{config.title}</h2>{panel}</section> :
+          <div className="fp-stack">
+            <button className="primary" onClick={() => { setView(AUTH_VIEWS.LOGIN); setOpen(true); }}>Login</button>
+            <button className="secondary" onClick={() => { setView(AUTH_VIEWS.SIGNUP); setOpen(true); }}>Create account</button>
+            {open && <Sheet title={config.title} onClose={() => setOpen(false)}>{panel}</Sheet>}
+          </div>}
+      </main>
+    </div>
+  </div>;
 }

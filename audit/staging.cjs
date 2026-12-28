@@ -58,6 +58,10 @@ module.exports = async ({app,server,dir,express}) => {
     await page.goto(origin+'/');
     await button('Login').waitFor();
     await capture('Launch');
+    await button('Switch theme').click();
+    await page.locator('html.dark').waitFor();
+    await capture('LaunchNight');
+    await button('Switch theme').click();
     await page.waitForFunction(()=>!!navigator.serviceWorker.controller);
     const cdp=await context.newCDPSession(page);
     const {installabilityErrors:issues}=await cdp.send('Page.getInstallabilityErrors');
@@ -65,6 +69,7 @@ module.exports = async ({app,server,dir,express}) => {
     console.log('PASS Chromium installability and service worker control');
     await login(users[0],true);
     await text('Everyday').waitFor();
+    await capture('WelcomeToast');
     await page.goto(origin+'/');
     await text('₹12,345').waitFor();
     await text('Hi, Mira').waitFor();
@@ -84,6 +89,24 @@ module.exports = async ({app,server,dir,express}) => {
       await text(title).waitFor();
       await page.evaluate(()=>document.fonts.ready);
       await capture('QA-'+route);
+      if (route==='profile') {
+        await button('Edit profile').click();
+        await page.getByLabel('First name').fill('Mira');
+        await capture('EditProfile');
+        await button('Save changes').click();
+        await button('Edit profile').waitFor();
+        await page.getByRole('switch').click();
+        await page.locator('html.dark').waitFor();
+        await capture('ProfileNight');
+        let release;
+        const hold = new Promise(resolve => { release = resolve; });
+        await page.route(origin+'/api/auth/me', async route => { await hold; await route.continue(); }, {times:1});
+        await page.reload({waitUntil:'domcontentloaded'});
+        await text('Loading your account…').waitFor();
+        await capture('NightLoader');
+        release();
+        await page.getByRole('switch').click();
+      }
       if (route==='ai-chat') {
         const dock=await page.locator('nav[aria-label=Main]').boundingBox();
         const input=await page.getByPlaceholder('Ask anything about your budget...').boundingBox();
@@ -167,6 +190,8 @@ module.exports = async ({app,server,dir,express}) => {
     await button('Log out').click();
     await page.waitForURL(origin+'/');
     assert.equal(await page.evaluate(()=>localStorage.getItem('auth-token')),null);
+    await page.locator('input[name=email]:visible').waitFor();
+    await capture('LandingDesktop');
     await login(users[1],false);
     await text('Set up a bank account, wallet or cash').waitFor();
     assert.equal(await text('Everyday').count(),0);
@@ -197,6 +222,34 @@ module.exports = async ({app,server,dir,express}) => {
         await standalone.close();
       } finally { await cdp.send('PWA.uninstall',{manifestId}); }
     }
+    await capture('AccountSetup');
+    await button('Add account').click();
+    await page.getByLabel('Account name').fill('My wallet');
+    await page.getByLabel('Opening balance').fill('502.25');
+    await button('Create account').click();
+    await text('My wallet').waitFor();
+    await page.reload();
+    await text('₹502.25').waitFor();
+    const me = origin+'/api/auth/me';
+    await page.route(me,route=>route.fulfill({status:503,json:{message:'Temporary outage'}}));
+    await page.reload();
+    await button('Try again').waitFor();
+    assert.ok(await page.evaluate(()=>localStorage.getItem('auth-token')));
+    await page.unroute(me);
+    await button('Try again').click();
+    await text('My wallet').waitFor();
+    await page.route('**/api/groups',route=>route.fulfill({status:401,json:{message:'Session expired'}}));
+    await page.goto(origin+'/groups');
+    await text('Your session expired. Log in again to continue.').waitFor();
+    assert.equal(await page.evaluate(()=>localStorage.getItem('auth-token')),null);
+    await page.unroute('**/api/groups');
+    await page.evaluate(()=>localStorage.setItem('auth-token','expired'));
+    await page.goto(origin+'/transactions');
+    await text('Your session expired. Log in again to continue.').waitFor();
+    assert.equal(await page.evaluate(()=>localStorage.getItem('auth-token')),null);
+    assert.equal(await text('My wallet').count(),0);
+    assert.deepEqual(errors,[]);
+    console.log('PASS existing-user account setup, outage retry, in-session and startup expiry');
   } catch(error) {
     await capture('StageError');
     console.log(errors);

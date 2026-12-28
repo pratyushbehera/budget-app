@@ -12,6 +12,7 @@ async function apiClient(path, options = {}) {
   };
   const response = await fetch(`${API_BASE_URL}${path}`, {
     cache: "no-store",
+    ...(options.method === "GET" ? { signal: AbortSignal.timeout(25000) } : {}),
     ...options,
     headers,
   });
@@ -19,10 +20,14 @@ async function apiClient(path, options = {}) {
   // Handle unauthorized
   if (response.status === 401 && token && token === localStorage.getItem("auth-token")) {
     localStorage.removeItem("auth-token");
+    window.dispatchEvent(new Event("finpal:expired"));
   }
 
   // Try parse JSON safely
-  const data = await response.json().catch(() => ({}));
+  const data = await response.json().catch(() => {
+    if (response.ok && options.method === "GET") throw new Error("Unexpected server response. Try again.");
+    return {};
+  });
 
   if (!response.ok) {
     const error = new Error(data.message || "Request failed");
