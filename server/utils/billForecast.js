@@ -11,7 +11,7 @@ function forecast(rules, instances, start, end) {
       : amount;
     const paise = Math.round(share * 100);
     if (!(paise > 0)) return;
-    rows.push({ ruleId:rule._id, title:rule.title, dueDate, paise, subscription:!!rule.subscription,
+    rows.push({ ruleId:rule._id, title:rule.title, dueDate, paise, amount, subscription:!!rule.subscription,
       frequency:rule.frequency, shared:!!rule.groupId });
   }
   for (const item of instances) {
