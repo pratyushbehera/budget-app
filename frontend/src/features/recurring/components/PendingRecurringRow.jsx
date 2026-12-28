@@ -1,118 +1,38 @@
 import { useState } from "react";
-import { Calendar, IndianRupee } from "lucide-react";
+import { format, parseISO } from "date-fns";
+import { useApproveRecurring, useSkipRecurring } from "../../../services/recurringApi";
 import { useToast } from "../../../contexts/ToastContext";
-import {
-  useApproveRecurring,
-  useSkipRecurring,
-} from "../../../services/recurringApi";
-import Button from "@/shared/system/Button";
-import Input from "@/shared/system/FormField/Input";
+import { isValidAmount } from "../../../shared/utils/isValidAmount";
 
 export function PendingRecurringRow({ item }) {
-  const [amount, setAmount] = useState(item.amount);
+  const [amount, setAmount] = useState(String(item.amount));
   const [date, setDate] = useState(item.dueDate);
-
+  const approve = useApproveRecurring();
+  const skip = useSkipRecurring();
   const { addToast } = useToast();
-  const approveMutation = useApproveRecurring();
-  const skipMutation = useSkipRecurring();
+  const title = item.title || "Recurring transaction";
+  const busy = approve.isPending || skip.isPending;
+  const error = approve.error || skip.error;
 
-  const handleApprove = () => {
-    approveMutation.mutate(
-      {
-        id: item._id,
-        amount: amount ?? item.amount,
-        date: date ?? item.dueDate,
-      },
-      {
-        onSuccess: () => {
-          addToast({
-            type: "success",
-            title: "Recurring Approved",
-            message: `${item.title || "Transaction"} has been added.`,
-          });
-        },
-        onError: (err) => {
-          addToast({
-            type: "error",
-            title: "Approval Failed",
-            message:
-              err?.response?.data?.message ||
-              err.message ||
-              "Something went wrong",
-          });
-        },
-      },
-    );
-  };
-
-  const handleSkip = () => {
-    skipMutation.mutate(item._id, {
-      onSuccess: () => {
-        addToast({
-          type: "warning",
-          title: "Recurring Skipped",
-          message: `${item.title || "Transaction"} was skipped.`,
-        });
-      },
-      onError: (err) => {
-        addToast({
-          type: "error",
-          title: "Skip Failed",
-          message:
-            err?.response?.data?.message ||
-            err.message ||
-            "Something went wrong",
-        });
-      },
-    });
-  };
-
-  return (
-    <div className="flex flex-wrap md:flex-nowrap items-center gap-3 bg-gray-50 dark:bg-gray-950 p-3 rounded-lg">
-      {/* Left: Title */}
-      <div className="flex-1 min-w-[160px]">
-        <p className="text-sm font-medium text-gray-900 dark:text-white">
-          {item.title || "Recurring transaction"}
-        </p>
-        <p className="text-xs text-gray-500 flex items-center gap-1">
-          <Calendar className="w-3 h-3" />
-          Original: {item.dueDate}
-        </p>
-      </div>
-
-      {/* Amount */}
-      <div className="flex items-center gap-1">
-        <IndianRupee className="w-3 h-3 text-gray-500" />
-        <Input
-          type="number"
-          value={amount}
-          onChange={(e) => setAmount(Number(e.target.value))}
-          className="w-24 h-8 text-sm"
-        />
-      </div>
-
-      {/* Date */}
-      <Input
-        type="date"
-        value={date}
-        onChange={(e) => setDate(e.target.value)}
-        className="h-8 text-sm w-36"
-      />
-
-      {/* Actions */}
-      <div className="flex gap-1">
-        <Button
-          onClick={handleApprove}
-          isLoading={approveMutation.isPending}
-          size="sm"
-        >
-          {approveMutation.isPending ? "Saving..." : "Approve"}
-        </Button>
-
-        <Button onClick={handleSkip} variant="secondary" size="sm">
-          Skip
-        </Button>
-      </div>
+  return <div className="fp-stack fp-due">
+    <div className="[overflow-wrap:anywhere]"><b>{title}</b><small>Due {format(parseISO(item.dueDate), "d MMM yyyy")}</small></div>
+    <div className="grid grid-cols-2 gap-3">
+      <label className="fp-field">Amount (₹)
+        <input inputMode="decimal" aria-label={`Amount for ${title}`} value={amount} onChange={e => setAmount(e.target.value)} />
+      </label>
+      <label className="fp-field">Date
+        <input type="date" aria-label={`Date for ${title}`} value={date} onChange={e => setDate(e.target.value)} />
+      </label>
     </div>
-  );
+    {error && <p role="alert">{error.message}</p>}
+    <div className="fp-actions">
+      <button className="secondary" aria-label={`Skip ${title}`} disabled={busy} onClick={() => skip.mutate(item._id, {
+        onSuccess: () => addToast({ type: "warning", title: "Payment skipped", message: title }),
+      })}>Skip</button>
+      <button className="primary !mt-0" aria-label={`Approve ${title}`} disabled={busy || !date || !isValidAmount(amount)}
+        onClick={() => approve.mutate({ id: item._id, amount: Number(amount), date }, {
+          onSuccess: () => addToast({ type: "success", title: "Payment added", message: title }),
+        })}>{approve.isPending ? "Saving…" : "Approve"}</button>
+    </div>
+  </div>;
 }

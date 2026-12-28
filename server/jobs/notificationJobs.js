@@ -1,5 +1,4 @@
 const User = require('../models/User');
-const Notification = require('../models/Notification');
 const { personalTransactions } = require('../utils/personalTransactions');
 const Category = require('../models/Category');
 
@@ -7,14 +6,18 @@ const { indiaDay } = require('../utils/recurringDate');
 const remind = require('./reminder');
 
 exports.runDailyReminder = async (today = new Date()) => {
-  const day = indiaDay(today);
+  // GitHub can start the evening run hours late. Before 06:00 IST it still covers the previous day.
+  const day = indiaDay(new Date(today.getTime() - 6 * 3600000));
+  const when = day === indiaDay(today) ? 'today' : 'yesterday';
   let reminders = 0;
   for await (const user of User.find({}).select('_id').lean().cursor()) {
     const rows = await personalTransactions(user._id, day, 1);
     if (!rows.length) {
       reminders += await remind(`daily:${user._id}:${day}`, {
         recipient:user._id, title:'Daily Reminder 📝',
-        message:'You haven\'t added any transactions today. Keep your budget on track!',
+        message: when === 'today'
+          ? 'You haven\'t added any transactions today. Keep your budget on track!'
+          : 'You didn\'t add any transactions yesterday. Keep your budget on track!',
       });
     }
   }
@@ -29,10 +32,12 @@ exports.runWeeklyInsight = async (today = new Date()) => {
   const users = await User.find({});
   const lastWeek = new Date(today);
   lastWeek.setUTCDate(today.getUTCDate() - 6);
+  const end = today.toISOString().slice(0, 10);
+  let insights = 0;
 
   for (const user of users) {
     const rows = await personalTransactions(user._id, {
-      $gte: lastWeek.toISOString().slice(0, 10), $lte: today.toISOString().slice(0, 10),
+      $gte: lastWeek.toISOString().slice(0, 10), $lte: end,
     });
     const categories = await Category.find({ userId:user._id, type:'Expense' }).lean();
     const ids = new Set(categories.map(c => String(c._id)));
@@ -42,7 +47,7 @@ exports.runWeeklyInsight = async (today = new Date()) => {
       .reduce((sum, row) => sum + Math.round(row.amount * 100), 0) / 100;
 
     if (totalSpend > 0) {
-      await Notification.create({
+      insights += await remind(`weekly:${user._id}:${end}`, {
         recipient: user._id,
         type: 'Insight',
         title: 'Weekly Insight 📊',
@@ -50,4 +55,5 @@ exports.runWeeklyInsight = async (today = new Date()) => {
       });
     }
   }
+  return { insights };
 };

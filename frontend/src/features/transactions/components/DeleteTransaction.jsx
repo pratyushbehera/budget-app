@@ -1,64 +1,20 @@
 import { useToast } from "../../../contexts/ToastContext";
 import { useDeleteTransaction } from "../../../services/transactionApi";
-import Button from "@/shared/system/Button";
-import Modal from "@/shared/system/Modal";
+import { ConfirmSheet } from "../../../shared/components/ConfirmSheet";
+import { formatCurrency } from "../../../shared/utils/formatCurrency";
 
-export const DeleteTransaction = ({ transaction, onClose }) => {
-  const { mutateAsync: deleteTx, isPending } = useDeleteTransaction();
-
+export function DeleteTransaction({ transaction, onClose }) {
+  const request = useDeleteTransaction();
   const { addToast } = useToast();
-  const handleDelete = async () => {
-    try {
-      deleteTx(transaction.id, {
-        onSuccess: () => {
-          addToast({
-            type: "success",
-            title: "Success",
-            message: "Transaction deleted successfully.",
-          });
-          onClose();
-        },
-        onError: (err) => {
-          addToast({
-            type: "error",
-            title: "Failure",
-            message: err?.message || "Error deleting transaction.",
-          });
-        },
-      });
-    } catch (err) {
-      addToast({
-        type: "error",
-        title: "Failure",
-        message: err.message || "Failed to delete transaction.",
-      });
-      onClose();
-    }
-  };
+  const label = transaction.notes || transaction.category;
+  const amount = formatCurrency(transaction.amount);
 
-  return (
-    <Modal onClose={onClose}>
-      <Modal.Header>Delete Transaction</Modal.Header>
-      <Modal.Body>
-        <p className="text-sm text-gray-600 dark:text-gray-400 mb-5">
-          {transaction.groupId
-            ? `Delete the entire ₹${transaction.amount} expense for everyone in the group?`
-            : "Are you sure you want to delete this transaction?"}
-        </p>
-      </Modal.Body>
-      <Modal.Footer>
-        <Button size="sm" variant="secondary" onClick={onClose}>
-          Cancel
-        </Button>
-        <Button
-          size="sm"
-          variant="tertiary"
-          onClick={handleDelete}
-          isLoading={isPending}
-        >
-          Delete
-        </Button>
-      </Modal.Footer>
-    </Modal>
-  );
-};
+  return <ConfirmSheet title="Delete transaction?" action="Delete" request={request} onClose={onClose}
+    onConfirm={() => request.mutate(transaction.id, { onSuccess: () => {
+      addToast({ type: "success", title: "Transaction deleted", message: label });
+      onClose();
+    } })}>
+    {transaction.groupId ? `This deletes the entire ${amount} expense “${label}” for everyone in the group.` :
+      `This deletes “${label}” (${amount}) from your activity.`}
+  </ConfirmSheet>;
+}

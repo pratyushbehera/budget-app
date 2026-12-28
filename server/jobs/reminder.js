@@ -4,7 +4,7 @@ module.exports = async function remind(jobKey, data) {
   await Notification.init();
   try {
     const result = await Notification.updateOne({ jobKey }, {
-      $setOnInsert: { ...data, type:'Reminder', createdAt:new Date() },
+      $setOnInsert: { type:'Reminder', ...data, createdAt:new Date() },
     }, { upsert:true, timestamps:false });
     return result.upsertedCount;
   } catch (err) {

@@ -37,12 +37,25 @@ Object.assign(fixtures,{
     {_id:"bank",type:"bank",name:"HDFC Bank",balancePaise:4704500,openingPaise:500000,isDefault:true},
     {_id:"cash",type:"cash",name:"Cash",balancePaise:225500,openingPaise:250000}
   ]},
-  "/api/dashboard":{overview:{totalExpense:23200,totalIncome:65000,savings:41800,topCategory:"Eating out"}},
+  "/api/dashboard":{overview:{totalExpense:23200,totalIncome:65000,savings:41800,topCategory:"Eating out"},
+    categoryPlanUsage:{"Eating out":{plannedAmount:20000,spentAmount:850},Travel:{plannedAmount:10000,spentAmount:20245},
+      Shopping:{plannedAmount:10000,spentAmount:2105}},
+    monthlyTrend:{labels:Array.from({length:12},(_,i)=>new Date(2025,9+i,1).toLocaleString("en-US",{month:"short",year:"2-digit"})),
+      income:[0,0,0,0,0,0,62000,62000,65000,65000,0,65000],spend:[0,0,0,0,0,0,41000,58000,39500,71000,1200,23200]}},
+  "/api/recurring-instances":[{_id:"due1",status:"pending",title:"Rent",amount:18000,dueDate:"2026-09-01"},
+    {_id:"due2",status:"pending",title:"Music plan",amount:199,dueDate:"2026-09-03"}],
+  "/api/v1/bills":{today:"2026-09-04",items:[{ruleId:"r1",title:"Internet",paise:99900,dueDate:"2026-09-12",frequency:"monthly"}]},
+  "/api/recurring-rules":[{_id:"r1",title:"Internet",amount:999,frequency:"monthly",isActive:true},
+    {_id:"r2",title:"Old gym membership",amount:1500,frequency:"monthly",isActive:false}],
+  ["/api/groups/"+group._id+"/transactions"]:Array.from({length:23},(_,i)=>({id:"g"+i,date:"2026-09-01",notes:"Shared expense "+(i+1),
+    amount:300,paidBy:users[0]._id,splitDetails:users.map(u=>({userId:u._id,email:u.email,shareAmount:100}))})),
   "/api/plans":{"Eating out":20000,Travel:10000,Shopping:10000},
-  "/api/transactions":["Dinner at Olive","Cab","Salary","Groceries","Train"].map((notes,i)=>({
+  "/api/transactions":[...["Dinner at Olive","Cab","Salary","Groceries","Train"].map((notes,i)=>({
     id:String(i),_id:String(i),date:"2026-09-04",notes,categoryId:cats[[0,1,3,2,1][i]]._id,
     category:cats[[0,1,3,2,1][i]].name,accountId:i===1?"cash":"bank",amount:[850,245,65000,2105,20000][i],
-  })),
+  })),{id:"shared",_id:"shared",date:"2026-09-03",notes:"Hotel in Goa",category:"Group expense",groupId:group._id,paidBy:users[0]._id,
+    canEdit:true,amount:300,groupAmount:900,splitDetails:users.map((u,i)=>({userId:u._id,email:u.email,shareAmount:[300,400,200][i]}))},
+  ...Array.from({length:40},(_,i)=>({id:"old"+i,_id:"old"+i,date:"2026-09-02",notes:"Older purchase "+(i+1),categoryId:"cat2",category:"Shopping",amount:10}))],
 });
 (async()=>{
  const browser=await chromium.launch({executablePath:process.env.CHROMIUM||"/usr/bin/chromium"});
@@ -52,7 +65,7 @@ Object.assign(fixtures,{
   await page.addInitScript(()=>{localStorage.setItem("auth-token","test");localStorage.setItem("app-theme","dark");});
   const errors=[];
   page.on("pageerror",e=>{console.error(e.message);errors.push(e.message)});
-  const writes=[];
+  const writes=[],changes=[];
   let review=null;
   await page.route("**/*",route=>{
     const req=route.request(), url=new URL(req.url());
@@ -67,7 +80,9 @@ Object.assign(fixtures,{
       return route.fulfill({json:{}});
     }
     if(review&&url.pathname.endsWith("/summary"))return route.fulfill({status:409,json:{message:"Review",review}});
-    if(req.method()==="POST")writes.push(req.postDataJSON());
+    if(/transactions\/.+/.test(url.pathname)&&["PUT","DELETE"].includes(req.method())||/recurring-(rules|instances)\/.+/.test(url.pathname))
+      changes.push([req.method(),url.pathname.replace("/api/",""),req.postDataJSON()]);
+    else if(req.method()==="POST")writes.push(req.postDataJSON());
     return route.fulfill({json:fixtures[url.pathname]||[]});
   });
   const click=name=>page.getByRole("button",{name,exact:true}).click();
@@ -82,6 +97,18 @@ Object.assign(fixtures,{
   await page.locator(".hero [data-sky=sun]").waitFor();
   await page.getByText("1 pending group invite").waitFor();
   await capture("AppHome");
+  const gap=await page.evaluate(()=>{
+    const box=text=>[...document.querySelectorAll(".panel")].find(el=>el.textContent.includes(text)).getBoundingClientRect();
+    return [box("Payments to approve").top-box("Bills & subscriptions").bottom,box("pending group invite").top-box("Payments to approve").bottom];
+  });
+  assert.deepEqual(gap,[16,16]);
+  await page.getByText("Budget and savings",{exact:true}).click();
+  await page.getByText("₹10,245 over",{exact:true}).waitFor();
+  await page.getByText("₹6,000 overspent",{exact:true}).waitFor();
+  if(process.env.CAPTURE)await page.screenshot({path:process.env.CAPTURE+"/HomeFull.png",fullPage:true});
+  await click("Approve Music plan");
+  await page.getByText("Payment added",{exact:true}).waitFor();
+  assert.deepEqual(changes.pop(),["POST","recurring-instances/due2/approve",{amount:199,date:"2026-09-03"}]);
   await page.clock.setFixedTime(new Date(2026,8,4,18));
   await page.reload();
   await page.locator(".hero [data-sky=moon]").waitFor();
@@ -128,6 +155,53 @@ Object.assign(fixtures,{
   await click("Activity");
   await page.getByPlaceholder("Search history...").waitFor();
   await capture("AppActivity");
+  assert.equal(await page.locator(".activity .row").count(),20);
+  await click("Show 26 more");
+  assert.equal(await page.locator(".activity .row").count(),46);
+  await click("Show less");
+  await page.getByPlaceholder("Search history...").fill("older");
+  await page.getByText("20 of 40 transactions").waitFor();
+  await click("Clear filters");
+  await click("Recurring");
+  const rules=page.getByRole("dialog",{name:"Recurring transactions"});
+  await rules.getByText("Old gym membership").waitFor();
+  await capture("AppRecurring");
+  await click("Stop Internet");
+  await capture("AppRecurringStop");
+  await click("Stop");
+  await page.getByText("Recurring stopped",{exact:true}).waitFor();
+  await click("Delete Old gym membership");
+  await click("Delete");
+  await page.getByText("Recurring deleted",{exact:true}).waitFor();
+  assert.deepEqual(changes.splice(0).map(c=>c.slice(0,2)),[["POST","recurring-rules/r1/stop"],["DELETE","recurring-rules/r2"]]);
+  await rules.getByRole("button",{name:"Close"}).click();
+  const open=async(text,action)=>{await page.locator(".activity .row").filter({hasText:text}).click();await click(action);};
+  await open("Dinner at Olive","Edit transaction");
+  await capture("AppEdit");
+  await page.locator("#edit-amount").fill("0");
+  assert.ok(await page.getByRole("button",{name:"Save changes"}).isDisabled());
+  await page.locator("#edit-amount").fill("900.5");
+  await click("Save changes");
+  await page.locator("dialog").waitFor({state:"hidden"});
+  assert.deepEqual(changes.pop(),["PUT","transactions/0",{date:"2026-09-04",categoryId:"cat0",category:"Eating out",amount:900.5,notes:"Dinner at Olive"}]);
+  await open("Hotel in Goa","Edit transaction");
+  assert.equal(await page.getByLabel("Split method").inputValue(),"exact");
+  await capture("AppEditGroup");
+  await page.getByLabel("Rahul exact").fill("350");
+  await page.getByText("Shares must match the amount.").waitFor();
+  assert.ok(await page.getByRole("button",{name:"Save changes"}).isDisabled());
+  await page.getByLabel("Priya exact").fill("250");
+  await page.getByRole("combobox",{name:"Account"}).selectOption("cash");
+  await click("Save changes");
+  await page.locator("dialog").waitFor({state:"hidden"});
+  const [,,shared]=changes.pop();
+  assert.deepEqual([shared.groupId,shared.paidBy,shared.accountId,shared.splitDetails.map(s=>s.shareAmount)],[group._id,users[0]._id,"cash",[300,350,250]]);
+  await open("Hotel in Goa","Delete transaction");
+  await page.getByText(/entire ₹900 expense/).waitFor();
+  await capture("AppDelete");
+  await click("Delete");
+  await page.locator("dialog").waitFor({state:"hidden"});
+  assert.deepEqual(changes.pop().slice(0,2),["DELETE","transactions/shared"]);
   await click("Plan");
   await page.getByText("Budget Plan",{exact:true}).first().waitFor();
   await capture("AppPlan");
@@ -147,6 +221,11 @@ Object.assign(fixtures,{
   await click("Switch theme");
   await page.goto(origin+"/groups/"+group._id);
   await page.getByText("Goa Trip",{exact:true}).first().waitFor();
+  await page.getByText("5 of 23 expenses").waitFor();
+  await click("Show 10 more");
+  await page.getByText("15 of 23 expenses").waitFor();
+  await click("Show less");
+  await capture("AppGroup");
   await page.getByText("Group history",{exact:true}).click();
   await page.getByText("You added an expense of ₹1,500").waitFor();
   await page.getByText("Former member settled ₹300.5").scrollIntoViewIfNeeded();
