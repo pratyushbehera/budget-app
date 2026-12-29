@@ -6,6 +6,7 @@ const crypto = require('crypto');
 const jwt = require('jsonwebtoken');
 const { DEFAULT_CATEGORIES } = require('../utils/defaultCategories');
 const Category = require('../models/Category');
+const Group = require('../models/Group');
 const JWT_SECRET = process.env.JWT_SECRET;
 const sendEmail = require('../utils/sendEmail');
 const resetPasswordEmail = require('../utils/emailTemplates/resetPasswordEmail');
@@ -241,6 +242,13 @@ exports.verifyEmail = async (req, res) => {
       message: 'Invalid OTP',
     });
   }
+
+  // The code proves they own the address, so show them invitations sent to it before they had an account.
+  // Done before the account is marked verified, so a failure here can be retried with the same code.
+  await Group.updateMany(
+    { members: { $elemMatch: { email: user.email, userId: null, status: 'pending' } } },
+    { $set: { 'members.$.userId': user._id } },
+  );
 
   // ✅ Success
   user.isVerified = true;

@@ -23,7 +23,7 @@ const signupSchema = yup.object().shape({
     .required("Please confirm your password"),
 });
 
-export default function SignupForm() {
+export default function SignupForm({ invitedEmail = "" }) {
   const navigate = useNavigate();
   const { addToast } = useToast();
 
@@ -33,6 +33,7 @@ export default function SignupForm() {
     formState: { errors },
   } = useForm({
     resolver: yupResolver(signupSchema),
+    defaultValues: { email: invitedEmail },
   });
 
   const registerMutation = useRegister();
@@ -87,6 +88,7 @@ export default function SignupForm() {
           autoComplete="email"
           required
           placeholder="john@example.com"
+          helperText={invitedEmail && "Keep this address. Your group invitation is linked to it."}
           error={errors?.email?.message}
           {...register("email")}
         />
