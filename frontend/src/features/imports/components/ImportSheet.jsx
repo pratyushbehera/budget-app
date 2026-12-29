@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Bookmark, BookmarkCheck } from "lucide-react";
 import { Sheet } from "../../../shared/components/Sheet";
 import { formatCurrency } from "../../../shared/utils/formatCurrency";
+import { balanceText } from "../../accounts/card.mjs";
 import { useImport } from "../hooks/useImport";
 
 const labels = { date: "Date", notes: "Description", amount: "Signed amount", debit: "Debit",
@@ -131,7 +132,8 @@ export function ImportSheet({ accounts, categories, onClose }) {
             <strong>{row.notes || "No description"}</strong>
             {row.status !== "new" && <small>{row.status === "duplicate" ? "Duplicate · skipped" :
               `Possible duplicate · ${row.match ? matchText(row.match) : "check before including"}`}</small>}
-            {row.transfer && <small>The description mentions a transfer. Include it only if it is income or spending.</small>}
+            {row.transfer && <small>{account.type === "card" && row.units > 0 ? "This looks like a bill payment. Record it with Pay bill on the card instead." :
+              "This looks like a transfer or a card bill payment. Include it only if it is income or spending."}</small>}
             {row.gap && <small>The balance jumps here. An entry just before this one may be missing.</small>}
             {row.selected && <select aria-label={`Category for entry ${i + 1}`} value={row.categoryId}
               onChange={event => flow.update(i, { categoryId: event.target.value })}>
@@ -146,8 +148,8 @@ export function ImportSheet({ accounts, categories, onClose }) {
           <input type="checkbox" aria-label="Keep today’s balance" checked={flow.keepBalance}
             onChange={event => flow.setKeepBalance(event.target.checked)} /></label>}
         {flow.covered > 0 && <small>You added {name} that day, so its opening balance already includes them. They still count in spending and reports.</small>}
-        <strong>{flow.change ? `${name} goes from ${formatCurrency(account.balancePaise / 100)} to ${formatCurrency((account.balancePaise + flow.change) / 100)}` :
-          `${name} stays at ${formatCurrency(account.balancePaise / 100)}`}</strong>
+        <strong>{flow.change ? `${name} goes from ${balanceText(account)} to ${balanceText(account, account.balancePaise + flow.change)}` :
+          `${name} stays at ${balanceText(account)}`}</strong>
         <button className="primary" disabled={!selected.length || selected.some(row => !row.categoryId)} onClick={flow.save}>
           Import {selected.length} selected
         </button>

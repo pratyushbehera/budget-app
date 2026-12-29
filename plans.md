@@ -55,6 +55,13 @@ Start with [account rules](audit/PHASE-2.md), the read-only [preview](audit/acco
 
 **Acceptance** — Repeated runs create one pending item per occurrence and never charge an account automatically. Leave production reminder, recurring and weekly jobs disabled until separately authorized. Manual production dispatch can write real data.
 
+## 19 · Credit cards
+
+- [x] Track what is owed on a card, with statement day, due day and optional limit. Purchases count as spending when made.
+- [x] Pay a bill as a transfer that leaves spending and budget unchanged. Remind three days before the due date and on it.
+
+**In review (29 Dec 2026)** — The owner asked for this ahead of phases 16 and 18. On branch claude/project-thread-14o0va. See [card rules](audit/PHASE-2.md#credit-cards). Interest, fees, minimum due and EMIs are out of scope.
+
 ## Release and scope notes
 
 - For each phase, reproduce the problem, agree on scope, build, test, review, document, ship and automate regression checks. Use temporary local staging with synthetic users. Check narrow mobile and desktop layouts, both themes, reload and offline recovery. Run the checks in [Verify](.github/workflows/verify.yml).

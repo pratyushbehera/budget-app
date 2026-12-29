@@ -3,6 +3,7 @@ import { useSelector } from "react-redux";
 import { useAccountHistory, useHistoryAction, useHistoryBatches } from "../../../services/accountApi";
 import { formatCurrency } from "../../../shared/utils/formatCurrency";
 import { Sheet } from "../../../shared/components/Sheet";
+import { balanceText } from "../card.mjs";
 
 const money = value => formatCurrency(value / 100);
 const signed = value => (value > 0 ? "+" : "") + money(value);
@@ -62,7 +63,7 @@ function SelectEntries({ account }) {
         {categories.map(c => <option key={c._id} value={c._id}>{c.name}</option>)}
       </select>
     </label>
-    {linked && <p role="status">{count(linked.linked)} linked. Balance unchanged at {money(account.balancePaise)}.
+    {linked && <p role="status">{count(linked.linked)} linked. Balance unchanged at {balanceText(account)}.
       {linked.linked < linked.count && ` ${count(linked.count - linked.linked)} changed meanwhile and stayed as is.`}</p>}
     {query.isLoading ? <p>Loading older entries…</p> : query.error ?
       <button className="secondary" onClick={() => query.refetch()}>Retry loading entries</button> : <>
@@ -86,7 +87,7 @@ function SelectEntries({ account }) {
       </>}
     {!!chosen.length && <div role="status" className="panel grid gap-2">
       <strong>{count(chosen.length)} · Net {signed(total)}</strong>
-      <small>Balance {money(account.balancePaise)} → {money(account.balancePaise)}</small>
+      <small>Balance {balanceText(account)} → {balanceText(account)}</small>
       <small>Your balance, savings progress, budget and reports stay the same. You can undo this.</small>
     </div>}
     {action.error && <p role="alert">{action.error.message}</p>}
@@ -135,7 +136,7 @@ export function AccountHistory({ account, accounts, close }) {
   const [view, setView] = useState("select");
   return <Sheet title="Link older transactions" onClose={close}>
     <div className="fp-stack">
-      <p className="[overflow-wrap:anywhere]">{account.name} · {money(account.balancePaise)}</p>
+      <p className="[overflow-wrap:anywhere]">{account.name} · {balanceText(account)}</p>
       <div className="fp-switch">
         <button aria-pressed={view === "select"} onClick={() => setView("select")}>Select</button>
         <button aria-pressed={view === "batches"} onClick={() => setView("batches")}>Linked</button>

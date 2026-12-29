@@ -1,13 +1,17 @@
 import { useState } from "react";
-import { Landmark, Plus, Wallet } from "lucide-react";
+import { CreditCard, Landmark, Plus, Wallet } from "lucide-react";
 import { useAccounts, useAccountAction } from "../../../services/accountApi";
 import { Sheet } from "../../../shared/components/Sheet";
 import { formatCurrency } from "../../../shared/utils/formatCurrency";
+import { balanceText, billText, readCard } from "../card.mjs";
 import { goalPlan } from "../goal.mjs";
 import { AccountHistory } from "./AccountHistory";
+import { CardFields, CardSummary, PayBill } from "./CardDetails";
 import { Reconciliation } from "./Reconciliation";
 import { Repayments } from "./Repayments";
 import { Transfers } from "./Transfers";
+
+const icons = { bank: Landmark, card: CreditCard };
 
 function Guidance({ plan }) {
   if (!plan.remaining) return <>Goal reached</>;
@@ -22,10 +26,13 @@ function AccountForm({ account, save, pending, hidden }) {
   const targetPaise = Math.round(Number(target) * 100);
   const validMonth = /^[1-9]\d{3}-(0[1-9]|1[0-2])$/.test(dueMonth);
   const [saving, setSaving] = useState(!!account?.goal);
+  const [type, setType] = useState(account?.type || "bank");
+  const isCard = type === "card";
   function submit(event) {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
-    const body = { name: form.get("name").trim(), type: form.get("type") };
+    const body = { name: form.get("name").trim(), type };
+    if (isCard) return save({ ...account ? { path: `/${account._id}` } : { method: "post" }, body: { ...body, ...readCard(form, !account) } });
     if (!account) {
       body.openingPaise = Math.round(Number(form.get("opening")) * 100);
       return save({ method: "post", body });
@@ -37,8 +44,11 @@ function AccountForm({ account, save, pending, hidden }) {
   }
   return <form onSubmit={submit}>
     <input className="note" aria-label="Account name" name="name" placeholder="Account name" defaultValue={account?.name} maxLength={80} required pattern=".*\S.*" />
-    <label>Type<select name="type" defaultValue={account?.type}><option value="bank">Bank</option><option value="wallet">Wallet</option><option value="cash">Cash</option></select></label>
-    {!account ? <>
+    {!(account && isCard) && <label>Type<select name="type" value={type} onChange={e => setType(e.target.value)}>
+      <option value="bank">Bank</option><option value="wallet">Wallet</option><option value="cash">Cash</option>
+      {!account && <option value="card">Credit card</option>}
+    </select></label>}
+    {isCard ? <CardFields account={account} /> : !account ? <>
       <label>Opening balance (₹)<input className="note" name="opening" type="number" step="0.01" defaultValue="0" required /></label>
       <p>Existing transactions stay unassigned. Use your current balance to start tracking from today. You can link older ones later without changing it.</p>
     </> : <>
@@ -67,12 +77,14 @@ export function AccountCards({ format, hidden }) {
   const [reconciling, reconcile] = useState(false);
   const [linking, link] = useState(false);
   const [repaying, showRepayments] = useState(false);
+  const [paying, pay] = useState(false);
   const [sheet, setSheet] = useState(null);
   const action = useAccountAction();
   function close() {
     reconcile(false);
     link(false);
     showRepayments(false);
+    pay(false);
     setSheet(null);
     action.reset();
   }
@@ -85,20 +97,24 @@ export function AccountCards({ format, hidden }) {
       {!error && !isLoading && <button aria-label="Add account" onClick={() => setSheet("new")}><Plus />Add account</button>}
     </div>
     {isLoading ? <p>Loading accounts…</p> : error ? <div className="panel"><p>Accounts unavailable. Your existing records are unchanged.</p><button onClick={() => refetch()}>Retry loading accounts</button></div> :
-      accounts.length ? <div className="accounts">{accounts.map(item =>
-        <button className="break-words [overflow-wrap:anywhere]" key={item._id} onClick={() => setSheet(item)}>
-          <span>{item.type === "bank" ? <Landmark /> : <Wallet />}{item.name}</span>
-          <strong>{format(item.balancePaise / 100)}</strong>
+      accounts.length ? <div className="accounts">{accounts.map(item => {
+        const Icon = icons[item.type] || Wallet;
+        return <button className="break-words [overflow-wrap:anywhere]" key={item._id} onClick={() => setSheet(item)}>
+          <span><Icon />{item.name}</span>
+          <strong>{item.bill ? balanceText(item, item.balancePaise, format) : format(item.balancePaise / 100)}</strong>
+          {item.bill && !hidden && <small>{billText(item)}</small>}
           {item.goal && <Goal account={item} hidden={hidden} format={format} />}
-        </button>,
-      )}</div> : <button className="panel fp-setup" onClick={() => setSheet("new")}>
+        </button>;
+      })}</div> : <button className="panel fp-setup" onClick={() => setSheet("new")}>
         <b>Set up a bank account, wallet or cash</b>
         <small>Start with today’s balance. Earlier transactions stay unassigned, so they won’t be counted twice.</small>
       </button>}
     {sheet && <Sheet title={account ? "Manage account" : sheet === "transfer" ? "Transfers" : "Add account"} onClose={close}>
       {sheet === "transfer" ? <Transfers accounts={accounts} format={format} save={save} pending={action.isPending} /> : <>
         {account && <>
-          <p>{format(account.balancePaise / 100)} · Opening balance {format(account.openingPaise / 100)}</p>
+          {!account.bill ? <p>{format(account.balancePaise / 100)} · Opening balance {format(account.openingPaise / 100)}</p> :
+            !hidden && <CardSummary account={account} />}
+          {account.bill && !hidden && account.balancePaise < 0 && <button className="primary" disabled={action.isPending} onClick={() => pay(true)}>Pay bill</button>}
           {!hidden && <button className="row" disabled={action.isPending} onClick={() => reconcile(true)}>Reconcile balance</button>}
           {!hidden && <button className="row" disabled={action.isPending} onClick={() => link(true)}>Link older transactions</button>}
           {!hidden && <button className="row" disabled={action.isPending} onClick={() => showRepayments(true)}>Group repayments</button>}
@@ -111,6 +127,7 @@ export function AccountCards({ format, hidden }) {
     </Sheet>}
     {account && linking && !hidden && <AccountHistory account={account} accounts={accounts} close={() => link(false)} />}
     {account && repaying && !hidden && <Sheet title="Group repayments" onClose={() => showRepayments(false)}><Repayments /></Sheet>}
+    {account && paying && !hidden && <PayBill card={account} accounts={accounts} close={() => pay(false)} done={close} />}
     {account && reconciling && !hidden && <Reconciliation account={account} close={() => reconcile(false)}
       done={close} refresh={async () => {
         const result = await refetch();
