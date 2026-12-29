@@ -26,7 +26,7 @@ module.exports = async ({ page, origin, click }) => {
   await tile('Visa').getByText(/^₹600 (was )?due 5 /).waitFor();
 
   const spent = await page.locator('.hero .meter').innerText();
-  await page.locator('.accounts').scrollIntoViewIfNeeded();
+  await page.locator('.accounts').last().scrollIntoViewIfNeeded();
   await capture('CardHome');
   await tile('Visa').click();
   await page.getByText('₹49,100 left of ₹50,000 limit').waitFor();
@@ -56,6 +56,14 @@ module.exports = async ({ page, origin, click }) => {
   await check.getByLabel('Reason').fill('Annual fee');
   await click('Record adjustment');
   await tile('Visa').getByText('₹350 owed').waitFor();
+  // The profile page manages the same accounts.
+  await page.goto(`${origin}/profile`);
+  await tile('Visa').click();
+  await page.getByLabel('Account name').fill('Visa Gold');
+  await page.getByLabel('Payment due day').fill('6');
+  await click('Save changes');
+  await tile('Visa Gold').waitFor();
+  await tile('Daily cash').waitFor();
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
   console.log('PASS mobile credit card setup, bill payment, unchanged budget and reconciliation');
 };

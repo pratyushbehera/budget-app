@@ -37,7 +37,13 @@ Object.assign(fixtures,{
   "/api/categories":cats,
   "/api/v1/accounts":{accounts:[
     {_id:"bank",type:"bank",name:"HDFC Bank",balancePaise:4704500,openingPaise:500000,isDefault:true},
-    {_id:"cash",type:"cash",name:"Cash",balancePaise:225500,openingPaise:250000}
+    {_id:"cash",type:"cash",name:"Cash",balancePaise:225500,openingPaise:250000},
+    {_id:"bank2",type:"bank",name:"State Bank of India Joint Account",balancePaise:1284505000,openingPaise:0,
+      goal:{name:"Holiday",targetPaise:2000000000,dueMonth:"2027-06"}},
+    {_id:"bank3",type:"bank",name:"ICICI Salary",balancePaise:982300,openingPaise:0},
+    ...[["HDFC Regalia",0,"2026-09-20"],["Axis Ace",1890000,"2026-09-20"],["SBI Cashback Credit Card",125000,"2026-09-01"],["Amazon Pay",5000,"2026-09-25"]]
+      .map(([name,billPaise,dueDate],i)=>({_id:"card"+i,type:"card",name,balancePaise:-2345000,openingPaise:0,card:{statementDay:31,dueDay:20},
+        bill:{billPaise,dueDate,overdue:dueDate<"2026-09-04",closedOn:"2026-08-31",nextCloseOn:"2026-09-30"}}))
   ]},
   "/api/dashboard":{overview:{totalExpense:23200,totalIncome:65000,savings:41800,topCategory:"Eating out"},
     categoryPlanUsage:{"Eating out":{plannedAmount:20000,spentAmount:850},Travel:{plannedAmount:10000,spentAmount:20245},
@@ -140,6 +146,12 @@ Object.assign(fixtures,{
     assert.ok(await page.locator(".fp-header h1").evaluate(el=>el.scrollWidth<=el.clientWidth),"Name truncated at "+width);
     await capture("App"+width);
   }
+  // Long lists stay short on Home. Cards with the nearest unpaid bill come first.
+  const listed=()=>page.locator(".accounts .fp-account>span").evaluateAll(items=>items.map(el=>el.firstChild.textContent));
+  const cards=["SBI Cashback Credit Card","Axis Ace","Amazon Pay"];
+  assert.deepEqual(await listed(),["HDFC Bank","Cash","State Bank of India Joint Account",...cards]);
+  await page.locator(".accounts").nth(1).getByRole("button",{name:"Show 1 more"}).click();
+  assert.equal((await listed()).length,7);
   await click("Add");
   await page.locator("#amount").fill("450");
   await capture("AppDesktopEntry");
@@ -223,6 +235,15 @@ Object.assign(fixtures,{
   await click("Delete");
   await page.locator("dialog").waitFor({state:"hidden"});
   assert.deepEqual(changes.pop().slice(0,2),["DELETE","transactions/shared"]);
+  await click("Menu");
+  await click("Profile");
+  await page.getByRole("heading",{name:"Settings"}).waitFor();
+  await page.locator(".accounts .fp-account").nth(7).waitFor();
+  for(const width of [320,390,1280]){
+    await page.setViewportSize({width,height:844});
+    await capture("Profile"+width);
+  }
+  await page.setViewportSize({width:390,height:844});
   await click("Plan");
   await page.getByText("Budget Plan",{exact:true}).first().waitFor();
   await capture("AppPlan");

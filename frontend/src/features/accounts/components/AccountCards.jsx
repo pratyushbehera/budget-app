@@ -2,6 +2,7 @@ import { useState } from "react";
 import { CreditCard, Landmark, Plus, Wallet } from "lucide-react";
 import { useAccounts, useAccountAction } from "../../../services/accountApi";
 import { Sheet } from "../../../shared/components/Sheet";
+import { ShowMore } from "../../../shared/components/ShowMore";
 import { formatCurrency } from "../../../shared/utils/formatCurrency";
 import { balanceText, billText, readCard } from "../card.mjs";
 import { goalPlan } from "../goal.mjs";
@@ -12,6 +13,7 @@ import { Repayments } from "./Repayments";
 import { Transfers } from "./Transfers";
 
 const icons = { bank: Landmark, card: CreditCard };
+const types = { bank: "Bank", wallet: "Wallet", cash: "Cash", card: "Credit card" };
 
 function Guidance({ plan }) {
   if (!plan.remaining) return <>Goal reached</>;
@@ -72,8 +74,37 @@ function AccountForm({ account, save, pending, hidden }) {
   </form>;
 }
 
-export function AccountCards({ format, hidden }) {
+function AccountRow({ account, hidden, format, open }) {
+  const { type, name, balancePaise, bill, goal, isDefault } = account;
+  const Icon = icons[type] || Wallet;
+  return <button className="fp-account" onClick={open}>
+    <Icon />
+    <span><span>{name}</span>
+      {bill && !hidden ? <small className={bill.overdue ? "fp-overdue" : undefined}>{billText(account)}</small> :
+        <small>{types[type]}{isDefault && " · Default"}</small>}
+    </span>
+    <strong>{bill ? balanceText(account, balancePaise, format) : format(balancePaise / 100)}</strong>
+    {goal && <div className="fp-goal"><Goal account={account} hidden={hidden} format={format} /></div>}
+  </button>;
+}
+
+const sum = items => items.reduce((total, item) => total + item.balancePaise, 0);
+
+// Money you have and money you owe are totalled apart. Cards with the nearest unpaid bill come first.
+function groupAccounts(accounts, format) {
+  const cards = accounts.filter(item => item.bill).sort((a, b) =>
+    !a.bill.billPaise - !b.bill.billPaise || a.bill.dueDate.localeCompare(b.bill.dueDate));
+  const rest = accounts.filter(item => !item.bill);
+  return [
+    { label: "Bank, wallet and cash", noun: "accounts", items: rest, total: format(sum(rest) / 100) },
+    { label: "Credit cards", noun: "cards", items: cards, total: balanceText({ type: "card" }, sum(cards), format) },
+  ].filter(group => group.items.length);
+}
+
+/** Lists every account with its actions. A step shortens long lists until someone asks for more. */
+export function AccountCards({ format, hidden, step = Infinity }) {
   const { data: accounts = [], isLoading, error, refetch } = useAccounts();
+  const groups = groupAccounts(accounts, format);
   const [reconciling, reconcile] = useState(false);
   const [linking, link] = useState(false);
   const [repaying, showRepayments] = useState(false);
@@ -97,15 +128,11 @@ export function AccountCards({ format, hidden }) {
       {!error && !isLoading && <button aria-label="Add account" onClick={() => setSheet("new")}><Plus />Add account</button>}
     </div>
     {isLoading ? <p>Loading accounts…</p> : error ? <div className="panel"><p>Accounts unavailable. Your existing records are unchanged.</p><button onClick={() => refetch()}>Retry loading accounts</button></div> :
-      accounts.length ? <div className="accounts">{accounts.map(item => {
-        const Icon = icons[item.type] || Wallet;
-        return <button className="break-words [overflow-wrap:anywhere]" key={item._id} onClick={() => setSheet(item)}>
-          <span><Icon />{item.name}</span>
-          <strong>{item.bill ? balanceText(item, item.balancePaise, format) : format(item.balancePaise / 100)}</strong>
-          {item.bill && !hidden && <small>{billText(item)}</small>}
-          {item.goal && <Goal account={item} hidden={hidden} format={format} />}
-        </button>;
-      })}</div> : <button className="panel fp-setup" onClick={() => setSheet("new")}>
+      accounts.length ? groups.map(({ label, noun, items, total }) => <div className="accounts" key={label}>
+        {(groups.length > 1 || items.length > 1) && <header><span>{label}</span><span>{total}</span></header>}
+        <ShowMore items={items} step={step} label={noun}>{shown => shown.map(item =>
+          <AccountRow key={item._id} account={item} hidden={hidden} format={format} open={() => setSheet(item)} />)}</ShowMore>
+      </div>) : <button className="panel fp-setup" onClick={() => setSheet("new")}>
         <b>Set up a bank account, wallet or cash</b>
         <small>Start with today’s balance. Earlier transactions stay unassigned, so they won’t be counted twice.</small>
       </button>}
