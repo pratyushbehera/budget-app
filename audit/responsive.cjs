@@ -309,6 +309,11 @@ Object.assign(fixtures,{
   const sent=[];
   page.on("request",req=>{if(req.method()==="POST")sent.push([new URL(req.url()).pathname,req.postDataJSON()]);});
   await page.route("**/api/auth/signup",route=>route.fulfill({status:201,json:{message:"Account created. Please verify your email."}}));
+  await page.goto(origin+"/#join=new%2Btrip%40example.test");
+  await page.getByText("Your group invitation is linked to it.").waitFor();
+  assert.equal(await page.locator("#email:visible").inputValue(),"new+trip@example.test");
+  await capture("InvitedSignup");
+  await page.goto("about:blank");
   await page.goto(origin+"/");
   await page.getByRole("button",{name:"Create account",exact:true}).click();
   for(const [id,value] of [["name","Alex Roy"],["email","alex@example.test"],["password","secret1"],["confirmPassword","secret1"]])
