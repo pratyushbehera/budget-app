@@ -2,19 +2,16 @@ const { isObjectIdOrHexString: validId } = require('mongoose');
 const Adjustment = require('../models/BalanceAdjustment');
 const Account = require('../models/Account');
 const Transfer = require('../models/Transfer');
-const RepaymentPosting = require('../models/RepaymentPosting');
-const { Transaction } = require('../models/Budget');
-const { balances, ownedAccounts } = require('../utils/accountLedger');
+const currentAccounts = require('../utils/currentAccounts');
 
-async function currentAccounts(userId) {
-  const accounts = await ownedAccounts(userId).lean();
-  const [postings, transfers, adjustments, repayments] = await Promise.all([
-    Transaction.find({ 'posting.userId': userId }).select('posting').lean(),
-    Transfer.find({ userId, reversedAt: null }).select('from to amountPaise').lean(),
-    Adjustment.find({ userId }).select('accountId deltaPaise sequence').lean(),
-    RepaymentPosting.find({ userId }).select('accountId deltaPaise').lean(),
-  ]);
-  return balances(accounts, postings, transfers, adjustments, repayments);
+const TYPES = ['bank', 'wallet', 'cash', 'card'];
+const CARD_HELP = 'Choose statement and due days from 1 to 31, and a positive limit if you add one';
+const day = value => Number.isInteger(value) && value >= 1 && value <= 31;
+
+function cardDetails(card) {
+  if (!day(card?.statementDay) || !day(card.dueDay) ||
+      (card.limitPaise !== undefined && (!Number.isSafeInteger(card.limitPaise) || card.limitPaise <= 0))) return null;
+  return { statementDay: card.statementDay, dueDay: card.dueDay, limitPaise: card.limitPaise };
 }
 
 exports.list = async (req, res) => {
@@ -22,10 +19,18 @@ exports.list = async (req, res) => {
 };
 
 exports.create = async (req, res) => {
-  const { name, type, openingPaise = 0 } = req.body || {};
-  if (typeof name !== 'string' || !name.trim() || !Number.isSafeInteger(openingPaise))
+  const { name, type, openingPaise = 0, openingBilledPaise = 0 } = req.body || {};
+  if (typeof name !== 'string' || !name.trim() || !TYPES.includes(type) || !Number.isSafeInteger(openingPaise))
     return res.status(400).json({ message: 'Provide a name and integer opening balance in paise' });
-  const account = await Account.create({ userId: req.user.id, name, type, openingPaise });
+  const body = { userId: req.user.id, name, type, openingPaise };
+  if (type === 'card') {
+    body.card = cardDetails(req.body.card);
+    if (!body.card) return res.status(400).json({ message: CARD_HELP });
+    if (!Number.isSafeInteger(openingBilledPaise) || openingBilledPaise < 0 || openingBilledPaise > Math.max(0, -openingPaise))
+      return res.status(400).json({ message: 'The amount already billed cannot be more than you owe' });
+    body.openingBilledPaise = openingBilledPaise;
+  }
+  const account = await Account.create(body);
   res.status(201).json({ account });
 };
 
@@ -81,9 +86,16 @@ exports.reverse = async (req, res) => {
 
 exports.update = async (req, res) => {
   const { name, type, goal } = req.body || {};
-  if (typeof name !== 'string' || !name.trim() || !['bank', 'wallet', 'cash'].includes(type))
+  if (typeof name !== 'string' || !name.trim() || !TYPES.includes(type))
     return res.status(400).json({ message: 'Invalid account name or type' });
   const update = { $set: { name, type } };
+  if (type === 'card') {
+    if (goal) return res.status(400).json({ message: 'A credit card cannot have a savings goal' });
+    if (req.body.card !== undefined) {
+      update.$set.card = cardDetails(req.body.card);
+      if (!update.$set.card) return res.status(400).json({ message: CARD_HELP });
+    }
+  }
   if (goal === null) update.$unset = { goal: 1 };
   else if (goal !== undefined) {
     if (typeof goal.name !== 'string' || !goal.name.trim() ||
@@ -94,9 +106,13 @@ exports.update = async (req, res) => {
       return res.status(400).json({ message: 'Choose a valid deadline month (YYYY-MM)' });
     update.$set.goal = { name: goal.name, targetPaise: goal.targetPaise, dueMonth: goal.dueMonth };
   }
+  // What a balance means differs for cards, so an account never becomes one or stops being one.
+  const owned = { userId: req.user.id, _id: req.params.id };
   const account = await Account.findOneAndUpdate(
-    { userId: req.user.id, _id: req.params.id }, update, { returnDocument: 'after', runValidators: true },
+    { ...owned, type: type === 'card' ? 'card' : { $ne: 'card' } }, update, { returnDocument: 'after', runValidators: true },
   );
+  if (!account && await Account.exists(owned))
+    return res.status(400).json({ message: 'A credit card cannot change to or from another account type' });
   if (!account) return res.status(404).json({ message: 'Account unavailable' });
   res.json({ account });
 };

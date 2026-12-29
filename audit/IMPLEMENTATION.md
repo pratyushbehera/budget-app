@@ -27,7 +27,9 @@ Before release, test installed mode on iOS and Android, including keyboard clear
 
 ## Accounts and savings
 
-On Home, tap an account to rename it, change its type or make it the default for new personal entries. The opening balance and historical postings stay intact. Enable Savings goal, give it a name and enter a target. Each account supports one optional goal. Its full current balance counts toward the target, so use a dedicated wallet for separate savings. A withdrawal can reopen a completed goal. Turning off the goal and saving removes only the target.
+Home lists up to three accounts and three credit cards, with a total for each and a button to show more. Settings (the profile page) lists all of them with the same actions.
+
+Tap an account to rename it, change its type or make it the default for new personal entries. The opening balance and historical postings stay intact. Enable Savings goal, give it a name and enter a target. Each account supports one optional goal. Its full current balance counts toward the target, so use a dedicated wallet for separate savings. A withdrawal can reopen a completed goal. Turning off the goal and saving removes only the target.
 
 With two accounts, choose Transfer on Home to record a movement in INR. This is a ledger entry and can produce a negative balance. It does not initiate a bank payment or change the monthly budget. Transfer history shows 50 entries per page. Reversing a transfer preserves its history and removes its effect from both accounts.
 

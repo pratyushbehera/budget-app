@@ -61,7 +61,7 @@ export default function DashboardPage() {
                 </> : <div>{dateMode !== "month" ? "View monthly plan" : plan.error ? "Plan unavailable" : "Set a monthly budget"} <ChevronRight /></div>}
               </div>
             </button>}
-          <AccountCards hidden={hidden} format={format} />
+          <AccountCards hidden={hidden} format={format} step={3} />
         </div>
         <div className="recent">
           <div className="heading"><h2>Recent activity</h2>

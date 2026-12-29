@@ -2,8 +2,6 @@
 const assert = require('node:assert/strict');
 const { randomUUID } = require('node:crypto');
 const jwt = require('../server/node_modules/jsonwebtoken');
-const { z } = require('../server/node_modules/zod');
-const registerTools = require('../server/mcp/tools');
 const Category = require('../server/models/Category');
 const User = require('../server/models/User');
 const { Transaction } = require('../server/models/Budget');
@@ -35,22 +33,7 @@ async function withModel(replies, run) {
 
 const results = request => request.contents.at(-1).parts.map(part => part.functionResponse.response);
 
-// Account shapes as the API returns them, including credit cards.
-async function checkAccounts() {
-  const tools = {};
-  const accounts = [
-    { name: 'Bank', type: 'bank', balancePaise: 150050, goal: { name: 'Trip', targetPaise: 500000, dueMonth: '2027-03' } },
-    { name: 'Visa', type: 'card', balancePaise: -250075, card: { limitPaise: 10000000 }, bill: { billPaise: 120000, dueDate: '2027-01-05', overdue: false } },
-  ];
-  registerTools({ tool: (name, ...rest) => { tools[name] = rest.at(-1); } }, z, async () => ({ accounts }));
-  assert.deepEqual(JSON.parse((await tools.get_accounts({})).content[0].text), [
-    { name: 'Bank', type: 'bank', balance: 1500.5, goal: { name: 'Trip', target: 5000, dueMonth: '2027-03' } },
-    { name: 'Visa', type: 'card', amountOwed: 2500.75, limit: 100000, unpaidBill: { amount: 1200, dueDate: '2027-01-05', overdue: false } },
-  ]);
-}
-
 exports.check = async ({ server, a }) => {
-  await checkAccounts();
   const user = await User.create({ firstName: 'Chat', lastName: 'Example', email: 'chat@example.test', password: randomUUID() });
   const [food, travel] = await Category.create(['Food', 'Travel'].map(name => ({ userId: user.id, name, type: 'Expense', group: 'Needs' })));
   const entry = (id, day, amount, category, notes, owner = user.id) => ({ id: `chat-${id}`, userId: owner, paidBy: owner, date: day,
@@ -107,6 +90,21 @@ exports.check = async ({ server, a }) => {
     assert.equal(await Transaction.countDocuments({ id: 'chat-train' }), 1);
   });
   console.log('PASS chat reads only its own user, cannot change data and stops after four lookups');
+
+  const post = (route, body) => fetch(`http://127.0.0.1:${server.address().port}/api/v1/${route}`, { method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${jwt.sign({ id: user.id }, process.env.JWT_SECRET)}` },
+    body: JSON.stringify(body) }).then(res => assert.equal(res.status, 201));
+  await post('accounts', { name: 'Bank', type: 'bank', openingPaise: 150050 });
+  await post('accounts', { name: 'Visa', type: 'card', card: { statementDay: 15, dueDay: 5, limitPaise: 10000000 }, openingPaise: -90075, openingBilledPaise: 60000 });
+  await withModel([look('get_accounts'), say('ok')], async (sent) => {
+    await ask({ query: 'What do I owe on my card?' });
+    const found = JSON.parse(results(sent[1])[0].result).sort((x, y) => x.name.localeCompare(y.name));
+    const { dueDate, overdue } = found[1].unpaidBill;
+    assert.match(dueDate, /^\d{4}-\d\d-05$/);
+    assert.deepEqual(found, [{ name: 'Bank', type: 'bank', balance: 1500.5 },
+      { name: 'Visa', type: 'card', amountOwed: 900.75, limit: 100000, unpaidBill: { amount: 600, dueDate, overdue } }]);
+  });
+  console.log('PASS chat reads real credit cards as money owed');
 
   const history = Array.from({ length: 30 }, (_, i) => ({ from: i % 2 ? 'ai' : 'user', text: `${i} ${'x'.repeat(3000)}` }));
   await withModel([say('ok')], async (sent) => {

@@ -86,7 +86,8 @@ module.exports = async function checkBrowser({ app, server, token, user, friends
     await click("Transfer history");
     page.once("dialog", dialog=>dialog.accept());
     await click("Reverse transfer");
-    await expectText("₹479.75");
+    // The group total always shows ₹479.75 here, so check the account itself.
+    await page.locator(".accounts strong").getByText("₹479.75",{exact:true}).waitFor();
     await reserve.getByRole("progressbar", {name:"Holiday"}).waitFor();
     assert.match(await reserve.innerText(), /₹100 to go/i);
     assert.match(await reserve.innerText(), /₹33.34 per month/i);
@@ -213,6 +214,7 @@ module.exports = async function checkBrowser({ app, server, token, user, friends
     await require("./import-browser.cjs")({page,click,expectText});
     await require("./history-browser.cjs")({page,click,user,food});
     await require("./repayment-browser.cjs")({page,origin,click,user,friends,group});
+    await require("./card-browser.cjs")({page,origin,click});
     await require("./chat.cjs").browser({page,origin,click,expectText});
   } finally {await browser.close();}
 };

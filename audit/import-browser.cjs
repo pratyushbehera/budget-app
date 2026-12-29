@@ -29,7 +29,7 @@ async function pdf({page,click,expectText}) {
   await open();
   await expectText("Possible duplicate · Looks like “Food market” on 1 Apr 2024");
   await expectText("Daily cash · 2 of 4 selected");
-  await expectText("The description mentions a transfer. Include it only if it is income or spending.");
+  await expectText("This looks like a transfer or a card bill payment. Include it only if it is income or spending.");
   await page.getByLabel("Category for entry 2").selectOption("");
   await page.getByLabel("Category for entry 3").selectOption("");
   await page.getByLabel("Category for all expense entries without one").selectOption({label:"Food"});

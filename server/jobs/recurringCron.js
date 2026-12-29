@@ -3,6 +3,32 @@ const { indiaDay, advance } = require('../utils/recurringDate');
 const forecast = require('../utils/billForecast');
 const remind = require('./reminder');
 const { deliver } = require('../utils/notify');
+const Account = require('../models/Account');
+const currentAccounts = require('../utils/currentAccounts');
+const reportError = require('../utils/reportError');
+
+// Card bills are paid by hand, so the first reminder leaves time for the payment to arrive.
+async function remindCards(now) {
+  const today = indiaDay(now);
+  const soon = indiaDay(new Date(now.getTime() + 3 * 86400000));
+  const sent = [];
+  for (const userId of await Account.distinct('userId', { type:'card' })) {
+    try {
+      for (const { _id, name, bill } of await currentAccounts(userId, today)) {
+        if (!bill?.billPaise || ![today, soon].includes(bill.dueDate)) continue;
+        const when = bill.dueDate === today ? 'today' : 'in 3 days';
+        const note = await remind(`card:${_id}:${bill.dueDate}:${when}`, {
+          recipient:userId, relatedId:_id, title:`Card bill due ${when}`,
+          message:`${name} · ₹${(bill.billPaise / 100).toFixed(2)} still to pay. Record the payment from Accounts on Home.`,
+        });
+        if (note) sent.push(note);
+      }
+    } catch (err) {
+      reportError('Card reminder error:', err);
+    }
+  }
+  return sent;
+}
 
 exports.runRecurringCron = async (now = new Date()) => {
   const today = indiaDay(now);
@@ -43,6 +69,7 @@ exports.runRecurringCron = async (now = new Date()) => {
     });
     if (note) sent.push(note);
   }
+  sent.push(...await remindCards(now));
   stats.reminders = sent.length;
   await deliver(sent);
   return stats;

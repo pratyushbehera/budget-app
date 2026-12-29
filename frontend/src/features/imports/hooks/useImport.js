@@ -123,7 +123,7 @@ export function useImport(categories) {
       setReview(all.map(row => {
         if (row.error) return row;
         const match = matches[i], status = statuses[i++];
-        const transfer = status === "new" && /transfer|self txn|payment received/i.test(row.notes);
+        const transfer = status === "new" && /transfer|self txn|payment received|payment.{0,12}thank you|credit ?card|card payment|cred club/i.test(row.notes);
         return { ...row, status, match, transfer, selected: status === "new" && !transfer };
       }));
     } catch (err) {
