@@ -190,7 +190,7 @@ async function run() {
     assert.equal((await RecurringInstance.findById(instance.id)).status,'approved');
     console.log('PASS recurring approval charged once and schedule advanced');
     await require("./month-report.cjs")({app, alex, riya, a, category, income});
-    await require("./imports.cjs")({alex, riya, bank, category, income, totals});
+    await require("./imports.cjs")({alex, riya, bank, wallet, group:group.id, users, category, income, totals});
     const jobs = require("../server/jobs/notificationJobs");
     const Notification = require("../server/models/Notification");
     await jobs.runDailyReminder(new Date("2024-03-14T10:00:00Z"));

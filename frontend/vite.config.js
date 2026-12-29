@@ -12,6 +12,7 @@ export default defineConfig({
       output: { manualChunks: { motion: ["framer-motion"], query: ["@tanstack/react-query"] } },
     },
   },
+  worker: { format: "es" },
   resolve: {
     alias: {
       "@": path.resolve(__dirname, "./src"),

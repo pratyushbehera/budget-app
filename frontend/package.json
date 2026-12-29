@@ -5,7 +5,7 @@
   "main": "index.jsx",
   "type": "module",
   "scripts": {
-    "test:imports": "node --test ../audit/imports.test.mjs",
+    "test:imports": "node --test ../audit/imports.test.mjs ../audit/pdf.test.mjs",
     "design": "node design/build.mjs",
     "dev": "vite",
     "build": "vite build",
@@ -25,6 +25,7 @@
     "gravatar-url": "^4.0.1",
     "lucide-react": "^0.407.0",
     "papaparse": "^5.7.2",
+    "pdfjs-dist": "^6.5.438",
     "react": "^18.2.0",
     "react-datepicker": "^9.1.0",
     "react-dom": "^18.2.0",

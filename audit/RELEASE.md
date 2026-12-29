@@ -35,7 +35,7 @@ Pause writes and scheduled jobs. Preserve a copy of post-release changes. Restor
 
 ## Review boundaries
 
-The release checks cover key authenticated routes and ledger invariants. No third-party email, AI, cloud hosting or production scheduler calls are tested. This is a code review and regression suite, not an independent security certification. Bank imports support INR CSV, TSV, OFX and QFX. See [import limitations](IMPORTS.md).
+The release checks cover key authenticated routes and ledger invariants. No third-party email, AI, cloud hosting or production scheduler calls are tested. This is a code review and regression suite, not an independent security certification. Bank imports support INR PDF, CSV, TSV, OFX and QFX. See [import limitations](IMPORTS.md).
 
 ## Phase 8 local staging
 
