@@ -115,7 +115,7 @@ module.exports = async ({app,server,dir,express}) => {
       }
       if (route==='chat') {
         const dock=await page.locator('nav[aria-label=Main]').boundingBox();
-        const input=await page.getByPlaceholder('Ask anything about your budget...').boundingBox();
+        const input=await page.getByLabel('Your question').boundingBox();
         assert.ok(input.y+input.height<=dock.y,'Chat composer must clear mobile navigation');
       }
       assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true,route+' overflow');
