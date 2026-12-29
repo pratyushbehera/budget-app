@@ -50,7 +50,7 @@ async function postingFor(tx, actor, accountId, creating) {
   };
 }
 
-function balances(accounts, postings, transfers, adjustments = []) {
+function balances(accounts, postings, transfers, adjustments = [], repayments = []) {
   const versions = new Map();
   const totals = new Map(accounts.map(a => [String(a._id), BigInt(a.openingPaise)]));
   function apply(id, amount) {
@@ -59,6 +59,7 @@ function balances(accounts, postings, transfers, adjustments = []) {
     totals.set(key, totals.get(key) + amount);
   }
   for (const { posting } of postings) apply(posting.accountId, BigInt(posting.deltaPaise));
+  for (const { accountId, deltaPaise } of repayments) apply(accountId, BigInt(deltaPaise));
   for (const transfer of transfers) {
     if (transfer.reversedAt) continue;
     apply(transfer.from, -BigInt(transfer.amountPaise));

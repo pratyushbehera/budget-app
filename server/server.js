@@ -36,6 +36,7 @@ function ready() {
       require('./models/Account').init(),
       require('./models/DeveloperKey').init(),
       require('./models/Transfer').init(),
+      require('./models/RepaymentPosting').init(),
       require('./models/HistoryBatch').init(),
       require('./models/Recurring').RecurringInstance.init(),
       require('./models/PushSubscription').init(),

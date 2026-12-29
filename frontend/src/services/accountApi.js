@@ -36,6 +36,36 @@ export function useTransfers() {
   });
 }
 
+export function useRepayments(groupId = "") {
+  const userId = useSelector(s => s.auth.user?._id);
+  return useInfiniteQuery({
+    queryKey: ["repayments", userId, groupId],
+    enabled: !!userId,
+    staleTime: 0,
+    initialPageParam: "",
+    queryFn: ({ pageParam }) => {
+      const params = new URLSearchParams();
+      if (groupId) params.append("groupId", groupId);
+      if (pageParam) params.append("before", pageParam);
+      return api.get(`${base}/repayments?${params}`);
+    },
+    getNextPageParam: ({ more, repayments }) => more ? repayments.at(-1)._id : undefined,
+  });
+}
+
+export const confirmRepayment = ({ id, accountId }) => api.put(`${base}/repayments/${id}`, { accountId });
+
+export function useRepaymentAccount() {
+  const cache = useQueryClient();
+  return useMutation({
+    mutationFn: confirmRepayment,
+    // Also after an error: a reversal on another device is the usual reason.
+    onSettled: () => Promise.all(["repayments", "accounts"].map(key =>
+      cache.invalidateQueries({ queryKey: [key] }),
+    )),
+  });
+}
+
 export function useAdjustments(accountId, enabled) {
   const userId = useSelector(s => s.auth.user?._id);
   return useInfiniteQuery({

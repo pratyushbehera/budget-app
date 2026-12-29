@@ -6,6 +6,7 @@ import { formatCurrency } from "../../../shared/utils/formatCurrency";
 import { goalPlan } from "../goal.mjs";
 import { AccountHistory } from "./AccountHistory";
 import { Reconciliation } from "./Reconciliation";
+import { Repayments } from "./Repayments";
 import { Transfers } from "./Transfers";
 
 function Guidance({ plan }) {
@@ -65,11 +66,13 @@ export function AccountCards({ format, hidden }) {
   const { data: accounts = [], isLoading, error, refetch } = useAccounts();
   const [reconciling, reconcile] = useState(false);
   const [linking, link] = useState(false);
+  const [repaying, showRepayments] = useState(false);
   const [sheet, setSheet] = useState(null);
   const action = useAccountAction();
   function close() {
     reconcile(false);
     link(false);
+    showRepayments(false);
     setSheet(null);
     action.reset();
   }
@@ -98,6 +101,7 @@ export function AccountCards({ format, hidden }) {
           <p>{format(account.balancePaise / 100)} · Opening balance {format(account.openingPaise / 100)}</p>
           {!hidden && <button className="row" disabled={action.isPending} onClick={() => reconcile(true)}>Reconcile balance</button>}
           {!hidden && <button className="row" disabled={action.isPending} onClick={() => link(true)}>Link older transactions</button>}
+          {!hidden && <button className="row" disabled={action.isPending} onClick={() => showRepayments(true)}>Group repayments</button>}
           {account.isDefault ? <p>Default account</p> :
             <button className="row" disabled={action.isPending} onClick={() => save({ path: `/${account._id}/default` })}>Make default</button>}
         </>}
@@ -106,6 +110,7 @@ export function AccountCards({ format, hidden }) {
       {action.error && <p role="alert">{action.error.message}</p>}
     </Sheet>}
     {account && linking && !hidden && <AccountHistory account={account} accounts={accounts} close={() => link(false)} />}
+    {account && repaying && !hidden && <Sheet title="Group repayments" onClose={() => showRepayments(false)}><Repayments /></Sheet>}
     {account && reconciling && !hidden && <Reconciliation account={account} close={() => reconcile(false)}
       done={close} refresh={async () => {
         const result = await refetch();

@@ -212,5 +212,6 @@ module.exports = async function checkBrowser({ app, server, token, user, friends
     console.log("PASS bill added to transactions from the dashboard and cleared from Home");
     await require("./import-browser.cjs")({page,click,expectText});
     await require("./history-browser.cjs")({page,click,user,food});
+    await require("./repayment-browser.cjs")({page,origin,click,user,friends,group});
   } finally {await browser.close();}
 };
