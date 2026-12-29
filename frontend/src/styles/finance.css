@@ -228,17 +228,20 @@
 @media(min-width:650px){.fp-ui .fp-filters{grid-template-columns:minmax(0,2fr) minmax(0,1fr)}}
 @media(min-width:900px){.fp-columns{grid-template-columns:repeat(2,minmax(0,1fr));gap:32px}.fp-ui .plan h2:first-child{margin-top:0}}
 
-/* Keep the chat composer clear of the mobile dock and scroll messages independently. */
-.fp-chat {
-  display:flex; flex-direction:column; gap:12px; max-width:760px; margin:auto; min-height:320px;
-  height:calc(100dvh - 216px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+/* The chat fills the screen and scrolls its messages. On phones its text box takes the place of the navigation. */
+.fp-shell:has(.fp-chat) .fp-main { display:flex; flex-direction:column; height:100dvh; }
+.fp-ui:has(>.fp-chat) { flex:1; min-height:0; width:100%; }
+.fp-chat { display:flex; flex-direction:column; gap:12px; max-width:760px; height:100%; min-height:260px; margin:auto; }
+@media(max-width:899px) {
+  .fp-shell:has(.fp-chat) :is(nav,.fp-header) { display:none; }
+  .fp-shell:has(.fp-chat) .fp-main { padding-top:calc(12px + env(safe-area-inset-top)); padding-bottom:calc(8px + env(safe-area-inset-bottom)); }
 }
-.fp-chat-top { display:flex; align-items:center; gap:8px; }
-.fp-ui .fp-chat-top h1 { margin:0 auto 0 0; white-space:nowrap; }
+.fp-chat-top { display:flex; align-items:center; justify-content:space-between; gap:8px; }
 .fp-ui .fp-chat-top button { margin:0; }
 .fp-ui .fp-chat-top .fp-period { padding:8px 12px; gap:7px; font-size:13px; }
 .fp-ui .fp-chat-top>button { width:44px; padding:0; flex:none; }
-.fp-messages { flex:1; min-height:0; overflow-y:auto; overscroll-behavior:contain; display:flex; flex-direction:column; gap:22px; padding:2px; }
+.fp-messages { flex:1; min-height:0; overflow-y:auto; overscroll-behavior:contain; padding:2px; }
+.fp-thread { display:flex; flex-direction:column; gap:22px; min-height:100%; }
 .fp-message { line-height:1.55; overflow-wrap:anywhere; }
 .fp-message[data-from=user] { align-self:flex-end; max-width:85%; padding:10px 16px; border-radius:20px 20px 6px 20px; white-space:pre-wrap; background:color-mix(in srgb,var(--mint) 16%,var(--card)); }
 .fp-message[data-from=ai] { display:grid; grid-template-columns:26px minmax(0,1fr); gap:12px; }
@@ -252,12 +255,16 @@
 .fp-ui .fp-reply .fp-retry { color:var(--mint); font-weight:600; }
 .fp-ui .fp-reply .fp-retry svg { width:17px; height:17px; }
 .fp-ui .fp-reply small { font-size:12px; }
+.fp-typed { display:grid; gap:10px; max-width:100%; }
+:is(.fp-typed[data-typing=true]>:last-child:not(ul,ol),.fp-typed[data-typing=true]>:is(ul,ol):last-child>li:last-child)::after {
+  content:""; display:inline-block; width:2px; height:1em; margin-left:3px; vertical-align:-.15em; background:var(--mint); animation:fp-caret 1s steps(2) infinite;
+}
+@keyframes fp-caret { to { opacity:0; } }
 .fp-reply :is(h1,h2,h3,h4) { font-size:16px; font-weight:650; letter-spacing:normal; }
 .fp-reply strong { font-weight:650; }
 .fp-reply ul { list-style:disc; padding-left:20px; }
 .fp-reply ol { list-style:decimal; padding-left:22px; }
 .fp-reply li+li { margin-top:6px; }
-.fp-reply a { color:var(--mint); text-decoration:underline; }
 .fp-reply pre { max-width:100%; overflow-x:auto; font-size:13px; }
 .fp-chat-start { margin:auto 0; }
 .fp-ui .fp-chat-start h2 { margin:0; font-size:22px; }
@@ -271,9 +278,6 @@
 .fp-composer textarea::placeholder { color:var(--muted); }
 .fp-ui .fp-composer button { width:44px; min-height:44px; margin:0; flex:none; border-radius:50%; }
 .fp-ui .fp-disclaimer { text-align:center; font-size:12px; }
-@media(min-width:900px) {
-  .fp-chat { height:calc(100dvh - 196px); }
-}
 
 /* Shared sheet controls and compact list rows */
 .fp-welcome,.fp-group-title,.fp-person,.fp-year,.fp-actions,.fp-switch,.fp-budget-line {

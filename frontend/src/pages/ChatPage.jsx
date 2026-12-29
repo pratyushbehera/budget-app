@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
-import { useLocation } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import {
-  ArrowUp, CalendarClock, GitCompare, PieChart, Receipt, Square, SquarePen, TrendingDown, Trophy, Users, Wallet,
+  ArrowLeft, ArrowUp, CalendarClock, GitCompare, PieChart, Receipt, Square, SquarePen, TrendingDown, Trophy, Users, Wallet,
 } from "lucide-react";
 import { ChatMessage } from "../features/chat/components/ChatMessage";
 import { useChat } from "../features/chat/hooks/useChat";
@@ -22,18 +22,29 @@ const STARTERS = {
 };
 
 export default function ChatPage() {
-  const page = useLocation().state?.page;
+  const { state } = useLocation();
+  const navigate = useNavigate();
+  const page = state?.page;
   const { messages, busy, send, stop, clear } = useChat(page);
   const [input, setInput] = useState("");
   const scrollRef = useRef(null);
+  const threadRef = useRef(null);
   const following = useRef(true);
   const inputRef = useRef(null);
 
-  // Follow the reply as it grows, unless the reader has scrolled up.
+  // Follow the reply as it is typed out, unless the reader has scrolled up.
   useEffect(() => {
     const box = scrollRef.current;
-    if (box && following.current) box.scrollTop = box.scrollHeight;
-  }, [messages]);
+    const observer = new ResizeObserver(() => {
+      if (following.current) box.scrollTop = box.scrollHeight;
+    });
+    observer.observe(threadRef.current);
+    observer.observe(box);
+    return () => observer.disconnect();
+  }, []);
+
+  // Only the app's own links set state, so without it there is no FinPal page to go back to.
+  const back = () => (state ? navigate(-1) : navigate("/dashboard", { replace: true }));
 
   const submit = (text) => {
     if (busy || !text.trim()) return;
@@ -46,7 +57,8 @@ export default function ChatPage() {
   return (
     <div className="fp-ui"><div className="fp-chat">
       <div className="fp-chat-top">
-        <h1>FinPal AI</h1>
+        <h1 className="sr-only">FinPal AI</h1>
+        <button className="secondary" aria-label="Back" onClick={back}><ArrowLeft /></button>
         <DateRangePicker />
         <button className="secondary" aria-label="New chat" disabled={!messages.length}
           onClick={() => { clear(); inputRef.current?.focus(); }}><SquarePen /></button>
@@ -56,22 +68,24 @@ export default function ChatPage() {
         onScroll={({ currentTarget: box }) => {
           following.current = box.scrollHeight - box.scrollTop - box.clientHeight < 60;
         }}>
-        {messages.map((message, i) => (
-          <ChatMessage key={message.id} message={message}
-            onRetry={message.failed && i === messages.length - 1 ? () => submit(lastQuestion) : undefined} />
-        ))}
+        <div ref={threadRef} className="fp-thread">
+          {messages.map((message, i) => (
+            <ChatMessage key={message.id} message={message}
+              onRetry={message.failed && i === messages.length - 1 ? () => submit(lastQuestion) : undefined} />
+          ))}
 
-        {!messages.length && (
-          <div className="fp-chat-start">
-            <h2>What would you like to know?</h2>
-            <p>I look up only what your question needs. The question and matching entries are sent to Google Gemini to write the reply.</p>
-            <div className="fp-suggestions">
-              {(STARTERS[page] || STARTERS.Home).map(([text, Icon]) => (
-                <button key={text} className="secondary" onClick={() => submit(text)}><Icon />{text}</button>
-              ))}
+          {!messages.length && (
+            <div className="fp-chat-start">
+              <h2>What would you like to know?</h2>
+              <p>I look up only what your question needs. The question and matching entries are sent to Google Gemini to write the reply.</p>
+              <div className="fp-suggestions">
+                {(STARTERS[page] || STARTERS.Home).map(([text, Icon]) => (
+                  <button key={text} className="secondary" onClick={() => submit(text)}><Icon />{text}</button>
+                ))}
+              </div>
             </div>
-          </div>
-        )}
+          )}
+        </div>
       </div>
 
       <form className="fp-composer" onSubmit={(event) => { event.preventDefault(); submit(input); }}>
