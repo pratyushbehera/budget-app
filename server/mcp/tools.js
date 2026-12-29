@@ -248,13 +248,21 @@ module.exports = function registerTools(server, z, request) {
   // 11. Tool: get_accounts
   server.tool(
     'get_accounts',
-    'List accounts with their current balance in rupees and any savings goal.',
+    'List accounts in rupees. Banks, wallets and cash have a balance and any savings goal. ' +
+      'Credit cards have amountOwed (negative when in credit) and what is still unpaid on the latest bill. ' +
+      'Paying a card bill is a transfer, not spending.',
     {},
     readOnly,
-    lookup(async () => (await request('GET', '/v1/accounts')).accounts.map(({ name, type, balancePaise, goal }) => ({
-      name, type, balance: rupees(balancePaise),
-      goal: goal && { name: goal.name, target: rupees(goal.targetPaise), dueMonth: goal.dueMonth },
-    }))),
+    lookup(async () => (await request('GET', '/v1/accounts')).accounts.map(({ name, type, balancePaise, goal, card, bill }) => (
+      type === 'card' ? {
+        name, type, amountOwed: rupees(0 - balancePaise),
+        limit: card?.limitPaise ? rupees(card.limitPaise) : undefined,
+        unpaidBill: bill && { amount: rupees(bill.billPaise), dueDate: bill.dueDate, overdue: bill.overdue },
+      } : {
+        name, type, balance: rupees(balancePaise),
+        goal: goal && { name: goal.name, target: rupees(goal.targetPaise), dueMonth: goal.dueMonth },
+      }
+    ))),
   );
 
   // 12. Tool: get_bills

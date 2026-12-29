@@ -2,6 +2,8 @@
 const assert = require('node:assert/strict');
 const { randomUUID } = require('node:crypto');
 const jwt = require('../server/node_modules/jsonwebtoken');
+const { z } = require('../server/node_modules/zod');
+const registerTools = require('../server/mcp/tools');
 const Category = require('../server/models/Category');
 const User = require('../server/models/User');
 const { Transaction } = require('../server/models/Budget');
@@ -33,7 +35,22 @@ async function withModel(replies, run) {
 
 const results = request => request.contents.at(-1).parts.map(part => part.functionResponse.response);
 
+// Account shapes as the API returns them, including credit cards.
+async function checkAccounts() {
+  const tools = {};
+  const accounts = [
+    { name: 'Bank', type: 'bank', balancePaise: 150050, goal: { name: 'Trip', targetPaise: 500000, dueMonth: '2027-03' } },
+    { name: 'Visa', type: 'card', balancePaise: -250075, card: { limitPaise: 10000000 }, bill: { billPaise: 120000, dueDate: '2027-01-05', overdue: false } },
+  ];
+  registerTools({ tool: (name, ...rest) => { tools[name] = rest.at(-1); } }, z, async () => ({ accounts }));
+  assert.deepEqual(JSON.parse((await tools.get_accounts({})).content[0].text), [
+    { name: 'Bank', type: 'bank', balance: 1500.5, goal: { name: 'Trip', target: 5000, dueMonth: '2027-03' } },
+    { name: 'Visa', type: 'card', amountOwed: 2500.75, limit: 100000, unpaidBill: { amount: 1200, dueDate: '2027-01-05', overdue: false } },
+  ]);
+}
+
 exports.check = async ({ server, a }) => {
+  await checkAccounts();
   const user = await User.create({ firstName: 'Chat', lastName: 'Example', email: 'chat@example.test', password: randomUUID() });
   const [food, travel] = await Category.create(['Food', 'Travel'].map(name => ({ userId: user.id, name, type: 'Expense', group: 'Needs' })));
   const entry = (id, day, amount, category, notes, owner = user.id) => ({ id: `chat-${id}`, userId: owner, paidBy: owner, date: day,
