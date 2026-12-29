@@ -1,115 +1,99 @@
-import { useState, useRef, useEffect } from "react";
-import { useSelector } from "react-redux";
-import { Lightbulb, PieChart, Send, TrendingDown, Trophy } from "lucide-react";
-import ReactMarkdown from "react-markdown";
-import { streamChatResponse } from "../services/chatApi";
-import { useDashboard } from "../services/dashboardApi";
+import { useEffect, useRef, useState } from "react";
+import { useLocation } from "react-router-dom";
+import {
+  ArrowUp, CalendarClock, GitCompare, PieChart, Receipt, Square, SquarePen, TrendingDown, Trophy, Users, Wallet,
+} from "lucide-react";
+import { ChatMessage } from "../features/chat/components/ChatMessage";
+import { useChat } from "../features/chat/hooks/useChat";
+import { DateRangePicker } from "../shared/components/DateRangePicker";
 
-const PREDEFINED_QUESTIONS = [
-  { text: "Where did I overspend?", Icon: TrendingDown },
-  { text: "Monthly budget summary", Icon: PieChart },
-  { text: "How to save ₹5000?", Icon: Lightbulb },
-  { text: "My top 3 categories", Icon: Trophy },
-];
+const OVERSPENT = ["Where did I overspend?", TrendingDown];
+const COMPARE = ["Compare with the previous month", GitCompare];
+const BILLS = ["Which bills are due?", CalendarClock];
+const BIGGEST = ["What were my biggest expenses?", Receipt];
+const TOP = ["My top 3 categories", Trophy];
+
+// Starting questions follow the page the chat was opened from.
+const STARTERS = {
+  Home: [OVERSPENT, TOP, BILLS, ["How much is in my accounts?", Wallet]],
+  Activity: [BIGGEST, TOP, COMPARE, ["Summarise my income", Wallet]],
+  Plan: [OVERSPENT, ["How much of my budget is left?", PieChart], BILLS, COMPARE],
+  Groups: [["What was my share of group expenses?", Users], BIGGEST, TOP, COMPARE],
+};
 
 export default function ChatPage() {
-  const selectedMonth = useSelector((state) => state.app.selectedMonth);
-  const { data: dashboardData } = useDashboard({ month: selectedMonth });
-  const { categoryPlanUsage } = dashboardData || {};
-
-  const [messages, setMessages] = useState([
-    {
-      id: "welcome",
-      from: "ai",
-      text: "Hello! I'm your FinPal AI assistant. How can I help you with your finances today?",
-    },
-  ]);
+  const page = useLocation().state?.page;
+  const { messages, busy, send, stop, clear } = useChat(page);
   const [input, setInput] = useState("");
-  const [isStreaming, setIsStreaming] = useState(false);
   const scrollRef = useRef(null);
-  const token = localStorage.getItem("auth-token");
+  const following = useRef(true);
+  const inputRef = useRef(null);
 
+  // Follow the reply as it grows, unless the reader has scrolled up.
   useEffect(() => {
-    if (scrollRef.current) {
-      scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
-    }
+    const box = scrollRef.current;
+    if (box && following.current) box.scrollTop = box.scrollHeight;
   }, [messages]);
 
-  const streamAIMessage = async (query) => {
-    if (!query.trim()) return;
-
-    const userMsg = { id: crypto.randomUUID(), from: "user", text: query };
-    setMessages((prev) => [...prev, userMsg]);
+  const submit = (text) => {
+    if (busy || !text.trim()) return;
+    following.current = true;
     setInput("");
-    setIsStreaming(true);
-
-    let aiText = "";
-    const aiMsgSlot = { id: crypto.randomUUID(), from: "ai", text: "" };
-    setMessages((prev) => [...prev, aiMsgSlot]);
-
-    try {
-      const generator = streamChatResponse(query, categoryPlanUsage, token);
-      for await (const chunk of generator) {
-        aiText += chunk;
-        setMessages((prev) => {
-          const updated = [...prev];
-          updated[updated.length - 1] = { ...aiMsgSlot, text: aiText };
-          return updated;
-        });
-      }
-    } catch {
-      setMessages((prev) => {
-        const updated = [...prev];
-        updated[updated.length - 1] = {
-          ...aiMsgSlot,
-          from: "ai",
-          text: "I'm sorry, I encountered an error. Please try again.",
-        };
-        return updated;
-      });
-    } finally {
-      setIsStreaming(false);
-    }
+    send(text);
   };
-
-  const handleSend = (event) => {
-    event.preventDefault();
-    if (isStreaming) return;
-    streamAIMessage(input);
-  };
+  const lastQuestion = messages.at(-2)?.text;
 
   return (
     <div className="fp-ui"><div className="fp-chat">
-      <div className="heading"><h1>FinPal AI</h1></div>
+      <div className="fp-chat-top">
+        <h1>FinPal AI</h1>
+        <DateRangePicker />
+        <button className="secondary" aria-label="New chat" disabled={!messages.length}
+          onClick={() => { clear(); inputRef.current?.focus(); }}><SquarePen /></button>
+      </div>
 
-      <div ref={scrollRef} className="fp-messages" role="log" aria-label="Conversation" aria-busy={isStreaming} tabIndex={0}>
-        {messages.map((msg) => (
-          <div key={msg.id} className="fp-message" data-from={msg.from}>
-            {msg.text ? <ReactMarkdown>{msg.text}</ReactMarkdown> : <p className="fp-thinking">Thinking…</p>}
-          </div>
+      <div ref={scrollRef} className="fp-messages" role="log" aria-label="Conversation" aria-busy={busy} tabIndex={0}
+        onScroll={({ currentTarget: box }) => {
+          following.current = box.scrollHeight - box.scrollTop - box.clientHeight < 60;
+        }}>
+        {messages.map((message, i) => (
+          <ChatMessage key={message.id} message={message}
+            onRetry={message.failed && i === messages.length - 1 ? () => submit(lastQuestion) : undefined} />
         ))}
 
-        {messages.length === 1 && (
-          <div className="fp-suggestions">
-            {PREDEFINED_QUESTIONS.map(({ text, Icon }) => (
-              <button key={text} className="secondary" onClick={() => streamAIMessage(text)}>
-                <Icon />{text}
-              </button>
-            ))}
+        {!messages.length && (
+          <div className="fp-chat-start">
+            <h2>What would you like to know?</h2>
+            <p>I look up only what your question needs. The question and matching entries are sent to Google Gemini to write the reply.</p>
+            <div className="fp-suggestions">
+              {(STARTERS[page] || STARTERS.Home).map(([text, Icon]) => (
+                <button key={text} className="secondary" onClick={() => submit(text)}><Icon />{text}</button>
+              ))}
+            </div>
           </div>
         )}
       </div>
 
-      <form className="fp-composer" onSubmit={handleSend}>
-        <input
+      <form className="fp-composer" onSubmit={(event) => { event.preventDefault(); submit(input); }}>
+        <textarea
+          ref={inputRef}
           aria-label="Your question"
+          rows={1}
+          maxLength={1000}
           value={input}
-          onChange={(e) => setInput(e.target.value)}
-          placeholder="Ask anything about your budget..."
+          onChange={event => setInput(event.target.value)}
+          onKeyDown={(event) => {
+            if (event.key !== "Enter" || event.shiftKey || event.nativeEvent.isComposing) return;
+            event.preventDefault();
+            submit(input);
+          }}
+          placeholder={messages.length ? "Ask a follow-up" : "Ask about your money"}
           autoComplete="off"
           enterKeyHint="send"
         />
-        <button className="primary" type="submit" aria-label="Send" disabled={!input.trim() || isStreaming}><Send /></button>
+        {busy
+          ? <button className="primary" type="button" aria-label="Stop" onClick={stop}><Square /></button>
+          : <button className="primary" type="submit" aria-label="Send" disabled={!input.trim()}><ArrowUp /></button>}
       </form>
       <small className="fp-disclaimer">This is informational only, not financial advice.</small>
     </div></div>

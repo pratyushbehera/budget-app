@@ -3,9 +3,37 @@ const crypto = require('crypto');
 // Helper to get current month in YYYY-MM
 const getCurrentMonth = () => new Date().toISOString().substring(0, 7);
 
+// Marks tools that only look things up. The in-app chat offers no others.
+const readOnly = { readOnlyHint: true };
+
+// Query string for a whole month or an inclusive date range.
+function period({ month, startDate, endDate }) {
+  if (!startDate && !endDate) return `month=${encodeURIComponent(month || getCurrentMonth())}`;
+  if (!startDate || !endDate) throw new Error('Give both startDate and endDate');
+  return `startDate=${encodeURIComponent(startDate)}&endDate=${encodeURIComponent(endDate)}`;
+}
+
+const sameName = (a, b) => String(a).toLowerCase() === String(b).toLowerCase();
+const rupees = paise => paise / 100;
+
 // z and request come from the caller, so the backend and the local stdio entry share these tools.
 // request(method, path, body) calls the FinPal API as one user and returns the data or throws.
 module.exports = function registerTools(server, z, request) {
+  const month = z.string().optional().describe('Month (YYYY-MM). Defaults to current.');
+  const range = {
+    month,
+    startDate: z.string().optional().describe('First day (YYYY-MM-DD). Use with endDate instead of month.'),
+    endDate: z.string().optional().describe('Last day (YYYY-MM-DD)'),
+  };
+  // Returns data as JSON text, or the failure in a form the model can correct.
+  const lookup = read => async (args) => {
+    try {
+      return { content: [{ type: 'text', text: JSON.stringify(await read(args)) }] };
+    } catch (error) {
+      return { content: [{ type: 'text', text: `Error: ${error.message}` }], isError: true };
+    }
+  };
+
   // Helper to get categoryId by name
   const getCategoryIdByName = async (name, type) => {
     const categories = await request('GET', '/categories');
@@ -97,20 +125,37 @@ module.exports = function registerTools(server, z, request) {
   // 4. Tool: get_transactions
   server.tool(
     'get_transactions',
-    'Retrieve transactions for a specific month.',
+    'Find transactions in a month or date range. Totals cover every match, and transactions lists at most limit of them. ' +
+      'Shared expenses have the category "Group expense" and amount is the user\'s own share.',
     {
-      month: z.string().optional().describe('Month (YYYY-MM). Defaults to current.'),
-      limit: z.number().optional().describe('Results per page'),
+      ...range,
+      category: z.string().optional().describe('Only this category'),
+      search: z.string().optional().describe('Only entries whose note contains this text'),
+      sort: z.enum(['newest', 'largest']).optional().describe('Defaults to newest'),
+      limit: z.number().optional().describe('Entries to list, 1 to 100. Defaults to 20.'),
     },
-    async ({ month, limit }) => {
-      try {
-        const m = month || getCurrentMonth();
-        const response = await request('GET', `/transactions?month=${encodeURIComponent(m)}&limit=${limit || 50}`);
-        return { content: [{ type: 'text', text: JSON.stringify(response) }] };
-      } catch (error) {
-        return { content: [{ type: 'text', text: `Error: ${error.message}` }], isError: true };
-      }
-    },
+    readOnly,
+    lookup(async ({ category, search, sort, limit = 20, ...dates }) => {
+      const [rows, categories] = await Promise.all([
+        request('GET', `/transactions?${period(dates)}`), request('GET', '/categories'),
+      ]);
+      const totals = { income: 0, expense: 0 };
+      const matches = rows.flatMap((row) => {
+        const own = categories.find(c => c._id === row.categoryId) || categories.find(c => c.name === row.category);
+        const name = row.groupId ? row.category : own?.name || row.category;
+        if (category && !sameName(name, category)) return [];
+        if (search && !(row.notes || '').toLowerCase().includes(search.toLowerCase())) return [];
+        const type = !row.groupId && own?.type === 'Income' ? 'income' : 'expense';
+        totals[type] += Math.round(row.amount * 100);
+        return [{ id: row.id, date: row.date, type, category: name, amount: row.amount, notes: row.notes,
+          groupAmount: row.groupAmount }];
+      });
+      if (sort === 'largest') matches.sort((a, b) => b.amount - a.amount);
+      return {
+        count: matches.length, totalIncome: rupees(totals.income), totalExpense: rupees(totals.expense),
+        transactions: matches.slice(0, Math.min(100, Math.max(1, Math.floor(limit)))),
+      };
+    }),
   );
 
   // 5. Tool: set_budget
@@ -137,17 +182,19 @@ module.exports = function registerTools(server, z, request) {
   // 6. Tool: get_budget_status
   server.tool(
     'get_budget_status',
-    'Check budget usage for a category.',
+    'Compare spending with the monthly budget, for one category or for all of them.',
     {
-      category: z.string().describe('Budget category to check'),
-      month: z.string().optional().describe('Month (YYYY-MM).'),
+      category: z.string().optional().describe('Budget category to check. Leave out for all.'),
+      month,
     },
-    async ({ category, month }) => {
+    readOnly,
+    async ({ category, month: m = getCurrentMonth() }) => {
       try {
-        const m = month || getCurrentMonth();
-        const response = await request('GET', `/dashboard?month=${encodeURIComponent(m)}`);
-        const status = response.categoryPlanUsage?.[category];
-        if (!status) return { content: [{ type: 'text', text: `No budget/data for ${category} in ${m}` }] };
+        const { categoryPlanUsage: usage = {} } = await request('GET', `/dashboard?${period({ month: m })}`);
+        const name = category && Object.keys(usage).find(key => sameName(key, category));
+        const status = category ? usage[name] : usage;
+        if (!status || !Object.keys(status).length)
+          return { content: [{ type: 'text', text: `No budget/data for ${category || 'any category'} in ${m}` }] };
         return { content: [{ type: 'text', text: JSON.stringify(status) }] };
       } catch (error) {
         return { content: [{ type: 'text', text: `Error: ${error.message}` }], isError: true };
@@ -159,10 +206,10 @@ module.exports = function registerTools(server, z, request) {
   server.tool(
     'get_total_spent',
     'Calculate total spending for a month.',
-    { month: z.string().optional().describe('Month (YYYY-MM)') },
-    async ({ month }) => {
+    { month },
+    readOnly,
+    async ({ month: m = getCurrentMonth() }) => {
       try {
-        const m = month || getCurrentMonth();
         const response = await request('GET', `/dashboard?month=${encodeURIComponent(m)}`);
         return { content: [{ type: 'text', text: `Total spending for ${m}: ${response.overview?.totalExpense || 0}` }] };
       } catch (error) {
@@ -174,33 +221,19 @@ module.exports = function registerTools(server, z, request) {
   // 8. Tool: get_category_breakdown
   server.tool(
     'get_category_breakdown',
-    'Return spending grouped by category.',
-    { month: z.string().optional().describe('Month (YYYY-MM)') },
-    async ({ month }) => {
-      try {
-        const m = month || getCurrentMonth();
-        const response = await request('GET', `/dashboard?month=${encodeURIComponent(m)}`);
-        return { content: [{ type: 'text', text: JSON.stringify(response.categorySpend || {}) }] };
-      } catch (error) {
-        return { content: [{ type: 'text', text: `Error: ${error.message}` }], isError: true };
-      }
-    },
+    'Return spending grouped by category for a month or date range.',
+    range,
+    readOnly,
+    lookup(async dates => (await request('GET', `/dashboard?${period(dates)}`)).categorySpend || {}),
   );
 
   // 9. Tool: get_spending_trend
   server.tool(
     'get_spending_trend',
-    'Return spending trend data.',
-    { month: z.string().optional().describe('Month (YYYY-MM)') },
-    async ({ month }) => {
-      try {
-        const m = month || getCurrentMonth();
-        const response = await request('GET', `/dashboard?month=${encodeURIComponent(m)}`);
-        return { content: [{ type: 'text', text: JSON.stringify(response.monthlyTrend || {}) }] };
-      } catch (error) {
-        return { content: [{ type: 'text', text: `Error: ${error.message}` }], isError: true };
-      }
-    },
+    'Return total income and spending for each of the 12 months ending with the given month.',
+    { month },
+    readOnly,
+    lookup(async dates => (await request('GET', `/dashboard?${period(dates)}`)).monthlyTrend || {}),
   );
 
   // 10. Tool: get_categories
@@ -208,13 +241,32 @@ module.exports = function registerTools(server, z, request) {
     'get_categories',
     'List all available transaction categories.',
     {},
-    async () => {
-      try {
-        const response = await request('GET', '/categories');
-        return { content: [{ type: 'text', text: JSON.stringify(response) }] };
-      } catch (error) {
-        return { content: [{ type: 'text', text: `Error: ${error.message}` }], isError: true };
-      }
-    },
+    readOnly,
+    lookup(async () => (await request('GET', '/categories')).map(({ name, type, group }) => ({ name, type, group }))),
   );
+
+  // 11. Tool: get_accounts
+  server.tool(
+    'get_accounts',
+    'List accounts with their current balance in rupees and any savings goal.',
+    {},
+    readOnly,
+    lookup(async () => (await request('GET', '/v1/accounts')).accounts.map(({ name, type, balancePaise, goal }) => ({
+      name, type, balance: rupees(balancePaise),
+      goal: goal && { name: goal.name, target: rupees(goal.targetPaise), dueMonth: goal.dueMonth },
+    }))),
+  );
+
+  // 12. Tool: get_bills
+  server.tool(
+    'get_bills',
+    'List recurring bills due in a month that are not yet recorded.',
+    { month },
+    readOnly,
+    lookup(async (dates) => {
+      const { today, items } = await request('GET', `/v1/bills?${period(dates)}`);
+      return { today, bills: items.map(({ title, dueDate, paise, frequency }) => ({ title, dueDate, amount: rupees(paise), frequency })) };
+    }),
+  );
+
 };

@@ -1,5 +1,6 @@
 import { combineReducers, configureStore } from "@reduxjs/toolkit";
 import authReducer from "../../features/auth/authSlice";
+import chatReducer from "../../features/chat/chatSlice";
 import appReducer from "./appSlice";
 import categoryReducer from "./categorySlice";
 import groupReducer from "./groupSlice";
@@ -7,6 +8,7 @@ import groupReducer from "./groupSlice";
 const reducers = combineReducers({
   auth: authReducer,
   app: appReducer,
+  chat: chatReducer,
   category: categoryReducer,
   group: groupReducer,
 });

@@ -40,6 +40,8 @@ export default function ProtectedLayout() {
   }, []);
   useDeviceMessages();
   const home = pathname === "/dashboard";
+  // The AI chat adapts to the page it was opened from.
+  const page = tabs.find(([, , path]) => path && pathname.startsWith(path))?.[0];
   const close = () => setSheet(null);
   useEffect(() => {
     setSheet(null);
@@ -84,7 +86,7 @@ export default function ProtectedLayout() {
       {sheet === "notifications" && <NotificationSheet onClose={close} />}
       {sheet === "menu" && <Sheet title="FinPal" onClose={close}>
         {[["Profile", "/profile"], ["Categories", "/categories"], ["AI chat", "/chat"]].map(([title, path]) =>
-          <button key={path} className="row" onClick={() => { close(); navigate(path); }}>{title}</button>,
+          <button key={path} className="row" onClick={() => { close(); navigate(path, { state: { page } }); }}>{title}</button>,
         )}
         <button className="row" onClick={() => { forgetDevice().catch(() => {}); logout(); navigate("/", { replace: true }); }}>Log out</button>
       </Sheet>}

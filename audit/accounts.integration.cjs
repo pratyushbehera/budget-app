@@ -214,6 +214,7 @@ async function run() {
     await require('./notifications.cjs')({alex,riya,a,b});
     await require('./history.cjs')({alex,riya,a,b,category,income,bank,groupId:group.id});
     await require('./repayments.cjs')({api});
+    await require('./chat.cjs').check({server,alex,a,b});
     if (process.env.CHECK_BROWSER === '1') {
       const user = await User.create({firstName:'Sam',lastName:'Example',
         email:'sam@example.test',password:randomUUID(),isVerified:true});
