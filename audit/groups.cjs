@@ -1,5 +1,6 @@
 // Standalone group regression checks. No database connection. Exit 1 for broken invariants.
 const assert = require("node:assert/strict");
+process.env.EMAIL_PROVIDER = "brevo";
 const { Transaction } = require("../server/models/Budget");
 const Category = require("../server/models/Category");
 const Group = require("../server/models/Group");

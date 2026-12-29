@@ -8,7 +8,7 @@ import Input from "@/shared/system/FormField/Input";
 import { useToast } from "../../../contexts/ToastContext";
 
 const signupSchema = yup.object().shape({
-  name: yup.string().required("Full Name is required"),
+  name: yup.string().trim().required("Full Name is required"),
   email: yup
     .string()
     .email("Please enter a valid email")
@@ -23,7 +23,7 @@ const signupSchema = yup.object().shape({
     .required("Please confirm your password"),
 });
 
-export default function SignupForm() {
+export default function SignupForm({ invitedEmail = "" }) {
   const navigate = useNavigate();
   const { addToast } = useToast();
 
@@ -33,15 +33,17 @@ export default function SignupForm() {
     formState: { errors },
   } = useForm({
     resolver: yupResolver(signupSchema),
+    defaultValues: { email: invitedEmail },
   });
 
   const registerMutation = useRegister();
 
   const onSubmit = async (data) => {
     try {
+      const [firstName, ...rest] = data.name.trim().split(/\s+/);
       const registerData = {
-        firstName: data.name.split(" ")[0],
-        lastName: data.name.split(" ").slice(1).join(" ") || "",
+        firstName,
+        lastName: rest.join(" "),
         email: data.email,
         password: data.password,
       };
@@ -87,6 +89,7 @@ export default function SignupForm() {
           autoComplete="email"
           required
           placeholder="john@example.com"
+          helperText={invitedEmail && "Keep this address. Your group invitation is linked to it."}
           error={errors?.email?.message}
           {...register("email")}
         />

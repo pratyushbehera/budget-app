@@ -72,6 +72,9 @@ exports.check = async ({server,alex,a,b}) => {
     await alex('PUT','auth/profile',{weeklyEmail:false});
     assert.equal((await alex('GET','auth/me')).weeklyEmail,false);
     await alex('PUT','auth/profile',{firstName:'Alex'});
+    assert.equal((await alex('GET','auth/me')).lastName,'Example');
+    assert.equal((await alex('PUT','auth/profile',{lastName:''})).lastName,'');
+    await alex('PUT','auth/profile',{lastName:'Example'});
     const next = new Date('2024-03-15T10:00:00Z');
     run = await runWeeklyInsight(next);
     assert.ok(run.insights>=1);

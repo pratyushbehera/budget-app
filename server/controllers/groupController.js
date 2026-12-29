@@ -5,7 +5,12 @@ const { Transaction } = require('../models/Budget');
 const Group = require('../models/Group');
 const GroupActivity = require('../models/GroupActivity');
 const User = require('../models/User');
+const sendEmail = require('../utils/sendEmail');
+const groupInviteEmail = require('../utils/emailTemplates/groupInviteEmail');
 const { active, isSettlement, ledger, paise, settlementSides, storedPaise } = require('../utils/groupLedger');
+
+const EMAIL = /^[^\s@<>,;]+@[^\s@<>,;]+\.[^\s@<>,;]+$/;
+const INVITES_PER_HOUR = 20;
 
 // POST /api/groups
 exports.createGroup = async (req, res) => {
@@ -418,11 +423,14 @@ exports.removeMember = async (req, res) => {
 
 exports.inviteMember = async (req, res) => {
   try {
-    const { email } = req.body;
     const { groupId } = req.params;
     const inviterId = req.user.id;
+    // Accounts store lower-case addresses, and invitations are matched to them.
+    const email = typeof req.body.email === 'string' ? req.body.email.trim().toLowerCase() : '';
 
     if (!email) return res.status(400).json({ message: 'Email is required' });
+    if (email.length > 254 || !EMAIL.test(email))
+      return res.status(400).json({ message: 'Enter a valid email address' });
 
     const group = await Group.findById(groupId);
     if (!group) return res.status(404).json({ message: 'Group not found' });
@@ -432,21 +440,28 @@ exports.inviteMember = async (req, res) => {
       return res.status(403).json({ message: 'Not authorized' });
 
     // Prevent duplicate invites
-    const existing = group.members.find((m) => m.email === email);
+    const existing = group.members.find((m) => m.email.toLowerCase() === email);
     if (existing)
       return res.status(400).json({ message: 'User already invited' });
+
+    // Each invitation emails an address the inviter typed. Counted in the database, because serverless
+    // instances do not share memory.
+    const recent = await GroupActivity.countDocuments({
+      actorId: inviterId, type: 'invite', createdAt: { $gt: new Date(Date.now() - 3600000) },
+    });
+    if (recent >= INVITES_PER_HOUR)
+      return res.status(429).json({ message: 'Too many invitations. Try again in an hour.' });
 
     // Check if email belongs to existing user
     const user = await User.findOne({ email });
 
-    group.members.push({
-      email,
-      userId: user?._id || null,
-      status: 'pending',
-      role: 'member',
-    });
-
-    await group.save();
+    // Two requests at once must not add or email the same person twice.
+    const updated = await Group.findOneAndUpdate(
+      { _id: groupId, 'members.email': { $ne: email } },
+      { $push: { members: { email, userId: user?._id || null, status: 'pending', role: 'member' } } },
+      { returnDocument: 'after' },
+    );
+    if (!updated) return res.status(400).json({ message: 'User already invited' });
 
     await GroupActivity.create({
       groupId,
@@ -463,12 +478,24 @@ exports.inviteMember = async (req, res) => {
         title: 'Group Invite ✉️',
         message: `${req.user.firstName} invited you to join "${group.name}"`,
         relatedId: group._id,
-      }]);
+      }]).catch(err => reportError('Invite notification', err));
     }
 
-    // TODO: send email later
+    // The invitation is saved either way. A failed email is logged by sendEmail.
+    const emailSent = await sendEmail({
+      to: email,
+      ...groupInviteEmail({
+        email, firstName: user?.firstName, registered: !!user, inviter: req.user, groupName: group.name,
+      }),
+    }).then(() => true, () => false);
 
-    res.json({ message: 'Invite sent successfully', group });
+    res.json({
+      emailSent,
+      message: emailSent
+        ? 'Invitation sent'
+        : 'The invitation was added, but we could not send the email. Cancel it and invite them again later.',
+      group: updated,
+    });
   } catch (err) {
     reportError('Invite error:', err);
     res.status(500).json({ message: err.message });

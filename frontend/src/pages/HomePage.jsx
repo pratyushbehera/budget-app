@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useLocation } from "react-router-dom";
 import { useAuth } from "../contexts/AuthContext";
 import { Moon, Sun } from "lucide-react";
 import { useTheme } from "../contexts/ThemeContext";
@@ -11,8 +12,11 @@ import { AUTH_CONFIG, AUTH_VIEWS } from "../features/landing/components/authCons
 export default function HomePage() {
   const { theme, toggleTheme } = useTheme();
   const { expired } = useAuth();
-  const [view, setView] = useState(AUTH_VIEWS.LOGIN);
-  const [open, setOpen] = useState(false);
+  // Group invitation emails link to /#join=<address> for people without an account.
+  const { hash } = useLocation();
+  const invitedEmail = new URLSearchParams(hash.slice(1)).get("join") || "";
+  const [view, setView] = useState(invitedEmail ? AUTH_VIEWS.SIGNUP : AUTH_VIEWS.LOGIN);
+  const [open, setOpen] = useState(!!invitedEmail);
   const [desktop, setDesktop] = useState(() => window.matchMedia("(min-width: 900px)").matches);
   useEffect(() => {
     const media = window.matchMedia("(min-width: 900px)");
@@ -22,7 +26,7 @@ export default function HomePage() {
   }, []);
   const config = AUTH_CONFIG[view];
   const panel = <div className="fp-auth">
-    <AuthPanel view={view} onNavigate={setView} />
+    <AuthPanel view={view} onNavigate={setView} invitedEmail={invitedEmail} />
     <div className="fp-switch-auth">{config.subtitle}
       <button onClick={() => setView(config.switchView)}>{config.switchLabel}</button>
     </div>
