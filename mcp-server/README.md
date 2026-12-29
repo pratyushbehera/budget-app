@@ -1,6 +1,6 @@
 # FinPal and Claude Desktop
 
-FinPal exposes ten tools to Claude over the Model Context Protocol (MCP), such as adding a transaction or checking a budget. They are defined in `server/mcp/tools.js`.
+FinPal exposes 12 tools to Claude over the Model Context Protocol (MCP), such as adding a transaction or checking a budget. They are defined in `server/mcp/tools.js`.
 
 ## Connecting to FinPal
 

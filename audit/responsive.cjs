@@ -326,7 +326,7 @@ Object.assign(fixtures,{
   await page.getByText("Hi, Alex").waitFor();
   await page.goto(origin+"/ai-chat");
   await page.waitForURL(origin+"/chat");
-  await page.getByRole("button",{name:"Monthly budget summary"}).waitFor();
+  await page.getByRole("button",{name:"Which bills are due?"}).waitFor();
   await capture("Chat");
   await page.evaluate(()=>localStorage.removeItem("auth-token"));
   const sent=[];

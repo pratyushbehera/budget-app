@@ -114,9 +114,12 @@ module.exports = async ({app,server,dir,express}) => {
         await page.getByRole('switch',{name:'Dark mode'}).click();
       }
       if (route==='chat') {
-        const dock=await page.locator('nav[aria-label=Main]').boundingBox();
-        const input=await page.getByPlaceholder('Ask anything about your budget...').boundingBox();
-        assert.ok(input.y+input.height<=dock.y,'Chat composer must clear mobile navigation');
+        assert.equal(await page.locator('nav[aria-label=Main]').isVisible(),false,'The chat box replaces the navigation');
+        const input=await page.getByLabel('Your question').boundingBox();
+        const height=await page.evaluate(()=>innerHeight);
+        assert.ok(input.y+input.height<=height&&input.y>height*.8,'Chat box must sit at the bottom of the screen');
+        await button('Back').click();
+        await page.waitForURL(origin+'/dashboard');
       }
       assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true,route+' overflow');
     }

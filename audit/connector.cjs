@@ -86,7 +86,7 @@ async function run() {
       ...entry, env: { ...process.env, MCP_REMOTE_CONFIG_DIR: path.join(dir, 'mcp-remote'), ...entry.env }, cwd: dir, stderr: 'ignore',
     }), { timeout: 60000 });
     const { tools } = await client.listTools();
-    assert.equal(tools.length, 10);
+    assert.equal(tools.length, 12);
     const call = async (name, args = {}) => {
       const result = await client.callTool({ name, arguments: args });
       const body = result.content[0].text;
@@ -101,17 +101,19 @@ async function run() {
     await call('update_transaction', { transactionId: saved.id, amount: 300 });
     await call('delete_transaction', { transactionId: extra.id });
     const listed = JSON.parse(await call('get_transactions'));
-    assert.deepEqual(listed.map(row => [row.amount, row.notes]), [[300, 'Connector check']]);
+    assert.deepEqual(listed.transactions.map(row => [row.amount, row.notes]), [[300, 'Connector check']]);
     await call('set_budget', { category: 'Food', amount: 1000 });
     assert.match(await call('get_budget_status', { category: 'Food' }), /300.*1000|1000.*300/);
     assert.match(await call('get_total_spent'), /: 300$/);
     assert.deepEqual(JSON.parse(await call('get_category_breakdown')), { Food: 300 });
     assert.match(await call('get_spending_trend'), /300/);
     assert.match(await call('get_categories'), /Food/);
+    assert.deepEqual(JSON.parse(await call('get_accounts')), []);
+    assert.deepEqual(JSON.parse(await call('get_bills')).bills, []);
     const invalid = await client.callTool({ name: 'get_transactions', arguments: { month: 'soon' } });
     assert.ok(invalid.isError);
     assert.match(invalid.content[0].text, /Invalid month/);
-    console.log('PASS all 10 tools work through the pasted configuration and change only the signed-in account');
+    console.log('PASS all 12 tools work through the pasted configuration and change only the signed-in account');
 
     const key = entry.env.AUTH_HEADER.slice(7);
     const api = async (method, route, token, status, body) => {

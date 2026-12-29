@@ -215,5 +215,6 @@ module.exports = async function checkBrowser({ app, server, token, user, friends
     await require("./history-browser.cjs")({page,click,user,food});
     await require("./repayment-browser.cjs")({page,origin,click,user,friends,group});
     await require("./card-browser.cjs")({page,origin,click});
+    await require("./chat.cjs").browser({page,origin,click,expectText});
   } finally {await browser.close();}
 };
