@@ -8,7 +8,7 @@ Send the existing bearer token. All paths below are relative to `/api/v1/account
 
 | Method and path | Request | Result |
 |---|---|---|
-| POST / | `{"name":"Everyday","type":"bank","openingPaise":500000}` | 201 and account. Types are bank, cash and wallet. Names are unique per owner. |
+| POST / | `{"name":"Everyday","type":"bank","openingPaise":500000}` | 201 and account. Types are bank, cash, wallet and [card](#credit-cards). Names are unique per owner. |
 | GET / | None | Accounts with balancePaise and isDefault, default first. |
 | PUT /:id/default | None | Most recently selected account becomes the default. Initially the first account by ID is used. |
 | POST /transfers | `{"from":"<source ID>","to":"<destination ID>","amountPaise":25000,"requestId":"<unique client ID>"}` | 201 and transfer. Reuse the same request ID when retrying. An identical replay returns 200. Changed details return 409. |
@@ -41,6 +41,20 @@ An account added after the repayment was recorded is not offered, because its op
 | PUT /repayments/:id | `{"accountId":"<account ID>"}` or null | Sets, moves or removes the caller's posting. :id is the settlement's _id. A reversed settlement accepts only null. |
 
 The RepaymentPosting collection needs its unique index on (userId, transactionId). No backfill is needed. Deploy the API before the frontend. An older server ignores reversals and these postings, so do not roll back once they are in use. Two different settlements sent at the same moment can still exceed the debt, as noted in Phase 1. Reverse the extra one.
+
+## Credit cards
+
+A card is an account of type card. Its balance is negative while money is owed, and screens show the amount owed. A purchase counts as spending on the day it is made. Paying the bill is a transfer from another account to the card, so it changes no income, spending, category, rollover or report. Record cards from Home, Add account.
+
+- A card needs statementDay and dueDay (1 to 31, shortened to the last day of short months) and can have limitPaise. An account cannot change to or from a card, and a card has no savings goal.
+- A bill covers purchases up to and including the statement day and appears the day after. It is due on the first due day after that. Every payment, refund and other credit reduces the latest bill first, whatever its date. The bank may treat a late refund differently.
+- openingPaise is minus the amount owed. openingBilledPaise is the part of it that was still due on the last bill. The rest joins the next bill.
+- Interest, fees, minimum due and EMIs are not calculated. Add fees as expenses.
+- The recurring job reminds the owner three days before the due date and on it, while part of the bill is unpaid.
+
+GET / returns card and, for cards, bill with billPaise, dueDate, overdue, closedOn and nextCloseOn. POST / and PUT /:id accept card. Omit card on PUT to keep it. No migration is needed. Deploy the API before the frontend. Do not roll the server back once cards exist, because older versions refuse to save the type.
+
+Tests: [bill dates](card-bill.test.mjs), [API](cards.cjs) and [browser](card-browser.cjs).
 
 ## Linking older transactions
 

@@ -4,6 +4,7 @@ import { useReverseSettlement } from "../../../services/groupApi";
 import { ConfirmSheet } from "../../../shared/components/ConfirmSheet";
 import { Sheet } from "../../../shared/components/Sheet";
 import { formatCurrency } from "../../../shared/utils/formatCurrency";
+import { balanceText } from "../card.mjs";
 
 const money = value => formatCurrency(value / 100);
 const day = date => new Date(`${date}T12:00:00`).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
@@ -30,7 +31,7 @@ function ChooseAccount({ item, accounts, onClose }) {
       {options.length < accounts.length && <small>Accounts you added after this repayment aren’t listed. Their opening balance already includes it.</small>}
       {chosen && accountId !== item.accountId && <div role="status" className="panel grid gap-2 [overflow-wrap:anywhere]">
         <strong>{chosen.name}</strong>
-        <small>Balance {money(chosen.balancePaise)} → {money(chosen.balancePaise + item.deltaPaise)}</small>
+        <small>Balance {balanceText(chosen)} → {balanceText(chosen, chosen.balancePaise + item.deltaPaise)}</small>
         <small>Group debt, spending, income and budget stay the same.</small>
       </div>}
       {action.error && <p role="alert">{action.error.message}</p>}

@@ -1,13 +1,19 @@
 import { useState } from "react";
-import { Landmark, Plus, Wallet } from "lucide-react";
+import { CreditCard, Landmark, Plus, Wallet } from "lucide-react";
 import { useAccounts, useAccountAction } from "../../../services/accountApi";
 import { Sheet } from "../../../shared/components/Sheet";
+import { ShowMore } from "../../../shared/components/ShowMore";
 import { formatCurrency } from "../../../shared/utils/formatCurrency";
+import { balanceText, billText, readCard } from "../card.mjs";
 import { goalPlan } from "../goal.mjs";
 import { AccountHistory } from "./AccountHistory";
+import { CardFields, CardSummary, PayBill } from "./CardDetails";
 import { Reconciliation } from "./Reconciliation";
 import { Repayments } from "./Repayments";
 import { Transfers } from "./Transfers";
+
+const icons = { bank: Landmark, card: CreditCard };
+const types = { bank: "Bank", wallet: "Wallet", cash: "Cash", card: "Credit card" };
 
 function Guidance({ plan }) {
   if (!plan.remaining) return <>Goal reached</>;
@@ -22,10 +28,13 @@ function AccountForm({ account, save, pending, hidden }) {
   const targetPaise = Math.round(Number(target) * 100);
   const validMonth = /^[1-9]\d{3}-(0[1-9]|1[0-2])$/.test(dueMonth);
   const [saving, setSaving] = useState(!!account?.goal);
+  const [type, setType] = useState(account?.type || "bank");
+  const isCard = type === "card";
   function submit(event) {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
-    const body = { name: form.get("name").trim(), type: form.get("type") };
+    const body = { name: form.get("name").trim(), type };
+    if (isCard) return save({ ...account ? { path: `/${account._id}` } : { method: "post" }, body: { ...body, ...readCard(form, !account) } });
     if (!account) {
       body.openingPaise = Math.round(Number(form.get("opening")) * 100);
       return save({ method: "post", body });
@@ -37,8 +46,11 @@ function AccountForm({ account, save, pending, hidden }) {
   }
   return <form onSubmit={submit}>
     <input className="note" aria-label="Account name" name="name" placeholder="Account name" defaultValue={account?.name} maxLength={80} required pattern=".*\S.*" />
-    <label>Type<select name="type" defaultValue={account?.type}><option value="bank">Bank</option><option value="wallet">Wallet</option><option value="cash">Cash</option></select></label>
-    {!account ? <>
+    {!(account && isCard) && <label>Type<select name="type" value={type} onChange={e => setType(e.target.value)}>
+      <option value="bank">Bank</option><option value="wallet">Wallet</option><option value="cash">Cash</option>
+      {!account && <option value="card">Credit card</option>}
+    </select></label>}
+    {isCard ? <CardFields account={account} /> : !account ? <>
       <label>Opening balance (₹)<input className="note" name="opening" type="number" step="0.01" defaultValue="0" required /></label>
       <p>Existing transactions stay unassigned. Use your current balance to start tracking from today. You can link older ones later without changing it.</p>
     </> : <>
@@ -62,17 +74,48 @@ function AccountForm({ account, save, pending, hidden }) {
   </form>;
 }
 
-export function AccountCards({ format, hidden }) {
+function AccountRow({ account, hidden, format, open }) {
+  const { type, name, balancePaise, bill, goal, isDefault } = account;
+  const Icon = icons[type] || Wallet;
+  return <button className="fp-account" onClick={open}>
+    <Icon />
+    <span><span>{name}</span>
+      {bill && !hidden ? <small className={bill.overdue ? "fp-overdue" : undefined}>{billText(account)}</small> :
+        <small>{types[type]}{isDefault && " · Default"}</small>}
+    </span>
+    <strong>{bill ? balanceText(account, balancePaise, format) : format(balancePaise / 100)}</strong>
+    {goal && <div className="fp-goal"><Goal account={account} hidden={hidden} format={format} /></div>}
+  </button>;
+}
+
+const sum = items => items.reduce((total, item) => total + item.balancePaise, 0);
+
+// Money you have and money you owe are totalled apart. Cards with the nearest unpaid bill come first.
+function groupAccounts(accounts, format) {
+  const cards = accounts.filter(item => item.bill).sort((a, b) =>
+    !a.bill.billPaise - !b.bill.billPaise || a.bill.dueDate.localeCompare(b.bill.dueDate));
+  const rest = accounts.filter(item => !item.bill);
+  return [
+    { label: "Bank, wallet and cash", noun: "accounts", items: rest, total: format(sum(rest) / 100) },
+    { label: "Credit cards", noun: "cards", items: cards, total: balanceText({ type: "card" }, sum(cards), format) },
+  ].filter(group => group.items.length);
+}
+
+/** Lists every account with its actions. A step shortens long lists until someone asks for more. */
+export function AccountCards({ format, hidden, step = Infinity }) {
   const { data: accounts = [], isLoading, error, refetch } = useAccounts();
+  const groups = groupAccounts(accounts, format);
   const [reconciling, reconcile] = useState(false);
   const [linking, link] = useState(false);
   const [repaying, showRepayments] = useState(false);
+  const [paying, pay] = useState(false);
   const [sheet, setSheet] = useState(null);
   const action = useAccountAction();
   function close() {
     reconcile(false);
     link(false);
     showRepayments(false);
+    pay(false);
     setSheet(null);
     action.reset();
   }
@@ -85,20 +128,20 @@ export function AccountCards({ format, hidden }) {
       {!error && !isLoading && <button aria-label="Add account" onClick={() => setSheet("new")}><Plus />Add account</button>}
     </div>
     {isLoading ? <p>Loading accounts…</p> : error ? <div className="panel"><p>Accounts unavailable. Your existing records are unchanged.</p><button onClick={() => refetch()}>Retry loading accounts</button></div> :
-      accounts.length ? <div className="accounts">{accounts.map(item =>
-        <button className="break-words [overflow-wrap:anywhere]" key={item._id} onClick={() => setSheet(item)}>
-          <span>{item.type === "bank" ? <Landmark /> : <Wallet />}{item.name}</span>
-          <strong>{format(item.balancePaise / 100)}</strong>
-          {item.goal && <Goal account={item} hidden={hidden} format={format} />}
-        </button>,
-      )}</div> : <button className="panel fp-setup" onClick={() => setSheet("new")}>
+      accounts.length ? groups.map(({ label, noun, items, total }) => <div className="accounts" key={label}>
+        {(groups.length > 1 || items.length > 1) && <header><span>{label}</span><span>{total}</span></header>}
+        <ShowMore items={items} step={step} label={noun}>{shown => shown.map(item =>
+          <AccountRow key={item._id} account={item} hidden={hidden} format={format} open={() => setSheet(item)} />)}</ShowMore>
+      </div>) : <button className="panel fp-setup" onClick={() => setSheet("new")}>
         <b>Set up a bank account, wallet or cash</b>
         <small>Start with today’s balance. Earlier transactions stay unassigned, so they won’t be counted twice.</small>
       </button>}
     {sheet && <Sheet title={account ? "Manage account" : sheet === "transfer" ? "Transfers" : "Add account"} onClose={close}>
       {sheet === "transfer" ? <Transfers accounts={accounts} format={format} save={save} pending={action.isPending} /> : <>
         {account && <>
-          <p>{format(account.balancePaise / 100)} · Opening balance {format(account.openingPaise / 100)}</p>
+          {!account.bill ? <p>{format(account.balancePaise / 100)} · Opening balance {format(account.openingPaise / 100)}</p> :
+            !hidden && <CardSummary account={account} />}
+          {account.bill && !hidden && account.balancePaise < 0 && <button className="primary" disabled={action.isPending} onClick={() => pay(true)}>Pay bill</button>}
           {!hidden && <button className="row" disabled={action.isPending} onClick={() => reconcile(true)}>Reconcile balance</button>}
           {!hidden && <button className="row" disabled={action.isPending} onClick={() => link(true)}>Link older transactions</button>}
           {!hidden && <button className="row" disabled={action.isPending} onClick={() => showRepayments(true)}>Group repayments</button>}
@@ -111,6 +154,7 @@ export function AccountCards({ format, hidden }) {
     </Sheet>}
     {account && linking && !hidden && <AccountHistory account={account} accounts={accounts} close={() => link(false)} />}
     {account && repaying && !hidden && <Sheet title="Group repayments" onClose={() => showRepayments(false)}><Repayments /></Sheet>}
+    {account && paying && !hidden && <PayBill card={account} accounts={accounts} close={() => pay(false)} done={close} />}
     {account && reconciling && !hidden && <Reconciliation account={account} close={() => reconcile(false)}
       done={close} refresh={async () => {
         const result = await refetch();

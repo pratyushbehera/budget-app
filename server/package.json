@@ -8,7 +8,7 @@
     "build": "echo \"No build step required for server\"",
     "lint": "eslint . --ext js --report-unused-disable-directives --max-warnings 0",
     "lint:fix": "eslint . --ext js --fix",
-    "test": "node ../audit/groups.cjs && node --test ../audit/accounting.test.mjs ../audit/accounts.test.cjs",
+    "test": "node ../audit/groups.cjs && node --test ../audit/accounting.test.mjs ../audit/accounts.test.cjs ../audit/card-bill.test.mjs",
     "test:accounts": "node ../audit/accounts.integration.cjs"
   },
   "keywords": [],

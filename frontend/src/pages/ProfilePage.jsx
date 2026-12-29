@@ -7,6 +7,9 @@ import { useToast } from "../contexts/ToastContext";
 import { Pencil, Terminal, Copy, Mail, Share2, Moon, Sun, BadgeCheck } from "lucide-react";
 import { useGravatar } from "../shared/hooks/useGravatar";
 import { useSelector } from "react-redux";
+import { useOutletContext } from "react-router-dom";
+import { AccountCards } from "../features/accounts/components/AccountCards";
+import { formatCurrency } from "../shared/utils/formatCurrency";
 import { LoadingPage } from "../shared/components/LoadingPage";
 import { useTheme } from "../contexts/ThemeContext";
 import { Sheet } from "../shared/components/Sheet";
@@ -131,6 +134,7 @@ export default function ProfilePage() {
   const updateProfileMutation = useUpdateProfile();
   const { addToast } = useToast();
 
+  const { hidden } = useOutletContext();
   const { theme, toggleTheme } = useTheme();
   const [isModalOpen, setIsModalOpen] = useState(false);
 
@@ -222,6 +226,7 @@ export default function ProfilePage() {
         <button className="secondary" onClick={() => setIsModalOpen(true)}><Pencil />Edit profile</button>
       </div>
       <div className="fp-stack min-w-0">
+        <div className="fp-manage"><AccountCards hidden={hidden} format={n => hidden ? "••••" : formatCurrency(n)} /></div>
         <button className="panel row" onClick={toggleTheme} role="switch" aria-checked={theme === "dark"}>
           {theme === "dark" ? <Moon /> : <Sun />} Dark mode <span className="fp-toggle" />
         </button>
