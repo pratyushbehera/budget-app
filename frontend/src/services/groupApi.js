@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "./apiClient";
+import { confirmRepayment } from "./accountApi";
 
 /* -----------------------------------------------------
    GROUP FETCHING
@@ -68,17 +69,33 @@ export const useUpdateGroup = (groupId) => {
    SETTLEMENT
 ----------------------------------------------------- */
 
+const refreshSettlements = (qc) => Promise.all(
+  ["group", "group-activity", "repayments", "accounts"].map(key => qc.invalidateQueries({ queryKey: [key] })),
+);
+
 export const useSettleUp = (groupId) => {
   const qc = useQueryClient();
 
   return useMutation({
-    mutationFn: ({ settlements }) =>
-      api.post(`/api/groups/${groupId}/settle`, settlements),
-
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ["group", groupId] });
-      qc.invalidateQueries({ queryKey: ["group-activity", groupId] });
+    // The debt and the payer's own account are separate records. Both calls are safe to repeat.
+    mutationFn: async ({ settlement, accountId }) => {
+      const tx = await api.post(`/api/groups/${groupId}/settle`, settlement);
+      if (!accountId) return {};
+      return confirmRepayment({ id: tx._id, accountId }).then(() => ({}), accountError => ({ accountError }));
     },
+
+    onSuccess: () => refreshSettlements(qc),
+  });
+};
+
+export const useReverseSettlement = () => {
+  const qc = useQueryClient();
+
+  return useMutation({
+    mutationFn: ({ groupId, id }) =>
+      api.put(`/api/groups/${groupId}/settlements/${encodeURIComponent(id)}/reverse`),
+
+    onSuccess: () => refreshSettlements(qc),
   });
 };
 

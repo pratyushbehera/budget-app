@@ -5,7 +5,7 @@ const { Transaction } = require('../models/Budget');
 const Group = require('../models/Group');
 const GroupActivity = require('../models/GroupActivity');
 const User = require('../models/User');
-const { active, ledger, paise } = require('../utils/groupLedger');
+const { active, isSettlement, ledger, paise, settlementSides, storedPaise } = require('../utils/groupLedger');
 
 // POST /api/groups
 exports.createGroup = async (req, res) => {
@@ -181,6 +181,16 @@ exports.getGroupSummary = async (req, res) => {
   }
 };
 
+// Tells the other side. The payment is already saved, so a failed notice must not fail the request.
+async function tell(recipient, group, title, message) {
+  try {
+    await notify([{ recipient, type: 'Group', title, message, relatedId: group._id }]);
+  } catch (err) {
+    reportError('Settlement notification error:', err);
+  }
+}
+
+// Moves group debt only. Each side records its own account separately and privately.
 exports.settleUp = async (req, res) => {
   try {
     const { groupId } = req.params;
@@ -189,25 +199,45 @@ exports.settleUp = async (req, res) => {
     const group = await Group.findById(groupId);
     if (!group || from !== String(req.user.id) || !active(group, from))
       return res.status(403).json({ message: 'Only the paying member can settle' });
-    if (!active(group, to) || from === to || !paise(amount))
+    if (!active(group, to) || from === to || !paise(amount) ||
+        typeof id !== 'string' || !id.trim() || id.length > 100 || /^(import|recurring)-/.test(id))
       return res.status(400).json({ message: 'Invalid settlement' });
-    const { balances, review } = ledger(group, await Transaction.find({ groupId }));
+
+    // A retry returns the payment it already recorded, even one reversed since.
+    const replay = tx => {
+      const sides = settlementSides(tx);
+      if (!isSettlement(tx) || String(tx.groupId) !== groupId || sides.from !== from ||
+          sides.to !== to || storedPaise(tx.amount) !== paise(amount))
+        return res.status(409).json({ message: 'This payment was already recorded with other details. Refresh and check the group activity.' });
+      return res.json(tx);
+    };
+    // The retry check and the balance come from one read, so a retry never looks like an overpayment.
+    const rows = await Transaction.find({ groupId });
+    const recorded = rows.find(tx => tx.id === id);
+    if (recorded) return replay(recorded);
+    const { balances, review } = ledger(group, rows);
     if (review.length) return res.status(409).json({ message: 'Review mismatched shares first' });
     if (paise(amount) > Math.min(-balances[from], balances[to]))
       return res.status(400).json({ message: 'Settlement exceeds outstanding balance' });
 
-    const tx = await Transaction.create({
-      id,
-      userId: req.user.id, // creator
-      paidBy: from, // payer
-      groupId,
-      amount,
-      category: 'Settlement',
-      kind: 'settlement',
-      date: new Date().toISOString().split('T')[0],
-      notes: 'Settlement between members',
-      splitDetails: [{ userId: to, shareAmount: amount }],
-    });
+    let tx;
+    try {
+      tx = await Transaction.create({
+        id,
+        userId: req.user.id, // creator
+        paidBy: from, // payer
+        groupId,
+        amount,
+        category: 'Settlement',
+        kind: 'settlement',
+        date: new Date().toISOString().split('T')[0],
+        notes: 'Settlement between members',
+        splitDetails: [{ userId: to, shareAmount: amount }],
+      });
+    } catch (err) {
+      if (err.code !== 11000) throw err;
+      return replay(await Transaction.findOne({ id }));
+    }
 
     await GroupActivity.create({
       groupId,
@@ -215,10 +245,44 @@ exports.settleUp = async (req, res) => {
       actorId: from,
       data: { to, amount },
     });
+    await tell(to, group, 'Repayment recorded',
+      `${req.user.firstName} recorded paying you ₹${amount} in "${group.name}". Open the group to add it to your account.`);
     res.json(tx);
   } catch (err) {
     reportError('groupController', err);
     res.status(500).json({ message: err.message });
+  }
+};
+
+// Restores the debt once and keeps the record. Account postings stay as each person left them.
+exports.reverseSettlement = async (req, res) => {
+  try {
+    const { groupId, id } = req.params;
+    const group = isObjectIdOrHexString(groupId) && await Group.findById(groupId);
+    if (!group || !active(group, req.user.id))
+      return res.status(404).json({ message: 'Repayment unavailable' });
+    const tx = await Transaction.findOne({ id, groupId });
+    if (!tx || !isSettlement(tx)) return res.status(404).json({ message: 'Repayment unavailable' });
+    const { from, to } = settlementSides(tx);
+    const amount = storedPaise(tx.amount) / 100;
+    if (from !== String(req.user.id))
+      return res.status(403).json({ message: 'Only the member who paid can reverse this' });
+    const reversed = await Transaction.findOneAndUpdate({ _id: tx._id, reversedAt: null },
+      { $currentDate: { reversedAt: true }, $inc: { __v: 1 } }, { returnDocument: 'after' });
+    if (!reversed) return res.json(await Transaction.findById(tx._id));
+
+    await GroupActivity.create({
+      groupId,
+      type: 'settle_reversed',
+      actorId: from,
+      data: { to, amount },
+    });
+    await tell(to, group, 'Repayment reversed',
+      `${req.user.firstName} reversed a repayment of ₹${amount} in "${group.name}". If you added it to your account, open the group to remove it.`);
+    res.json(reversed);
+  } catch (err) {
+    reportError('Reverse settlement error:', err);
+    res.status(500).json({ message: 'Server error' });
   }
 };
 
@@ -435,6 +499,11 @@ exports.acceptInvite = async (req, res) => {
 exports.getGroupActivity = async (req, res) => {
   try {
     const { groupId } = req.params;
+
+    const group = await Group.findById(groupId);
+    if (!group) return res.status(404).json({ message: 'Group not found' });
+    if (!group.members.some((m) => m.userId?.toString() === req.user.id))
+      return res.status(403).json({ message: 'Not in this group' });
 
     const activities = await GroupActivity.find({ groupId })
       .sort({ createdAt: -1 })

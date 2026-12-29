@@ -1,6 +1,8 @@
 # FinPal roadmap
 
-**Merged · Phase 14** — In main since [PR 36](https://github.com/pratyushbehera/budget-app/pull/36). Phases 15–18 are suggestions in priority order. A phase number does not imply release approval.
+**Merged · Phase 14** — In main since [PR 36](https://github.com/pratyushbehera/budget-app/pull/36).
+
+**In review · Phase 15** — On branch claude/project-thread-2d4w6m. Phases 16–18 are suggestions in priority order. A phase number does not imply release approval.
 
 ## Starting point on main
 
@@ -25,8 +27,10 @@ Start with [account rules](audit/PHASE-2.md), the read-only [preview](audit/acco
 
 ## 15 · Private account tracking for group repayments
 
-- [ ] Let each participant independently confirm their own account for a settlement. Keep account names and balances private.
-- [ ] Separate the debt update from cash postings. Handle partial repayments, corrections, duplicates and reversals.
+- [x] Let each participant independently confirm their own account for a settlement. Keep account names and balances private.
+- [x] Separate the debt update from cash postings. Handle partial repayments, corrections, duplicates and reversals.
+
+**Decisions (29 Dec 2026)** — Provisional until the owner reviews the pull request: only the payer can reverse a repayment, and a reversal restores the debt without changing anyone's account. Each person removes it from their own account. An amount is corrected by reversing and settling again. See [repayment rules](audit/PHASE-2.md) and [tests](audit/repayments.cjs).
 
 **Acceptance example** — After a ₹300 repayment, group debt decreases once. Each confirmed side posts ₹300 in the correct direction. Neither person's income, spending nor categories change. Verify with two users and an unrelated third user in [group tests](audit/groups.cjs).
 

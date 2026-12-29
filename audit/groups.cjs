@@ -76,6 +76,12 @@ async function run() {
   await call(groups.settleUp,{id:"second",from:c,to:b,amount:500},a,403);
   await call(groups.settleUp,{id:"excess",from:c,to:b,amount:501},c,400);
   const second = await call(groups.settleUp,{id:"second",from:c,to:b,amount:500},c);
+  check("Retry returns the first payment",await call(groups.settleUp,{id:"second",from:c,to:b,amount:500},c),second);
+  await call(groups.settleUp,{id:"second",from:c,to:b,amount:400},c,409);
+  check("One debt update after a retry",(await call(groups.getGroupSummary)).rawBalances[c],0);
+  second.reversedAt = new Date();
+  check("Reversal restores the debt",(await call(groups.getGroupSummary)).rawBalances[c],-500);
+  second.reversedAt = undefined;
   check("Settlement excluded from personal spending",personalView(second,c),null);
   check("Settlement excluded from group spend",(await call(groups.getGroupSummary)).totalPaid.reduce((sum,m)=>sum+m.amount,0),1500);
   check("No new category for second payer",categories.length,0);

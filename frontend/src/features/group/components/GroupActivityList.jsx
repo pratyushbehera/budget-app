@@ -1,4 +1,4 @@
-import { ArrowRightLeft, Bell, LogOut, Pencil, Receipt, Trash2, UserMinus, UserPlus } from "lucide-react";
+import { ArrowRightLeft, Bell, LogOut, Pencil, Receipt, Trash2, Undo2, UserMinus, UserPlus } from "lucide-react";
 import { useSelector } from "react-redux";
 import { useGroupActivity } from "../../../services/groupApi";
 import { ShowMore } from "../../../shared/components/ShowMore";
@@ -10,6 +10,7 @@ const events = {
   transaction_edited: [Pencil, () => "edited an expense"],
   transaction_deleted: [Trash2, data => `deleted an expense of ${formatCurrency(data.amount)}`],
   settle: [ArrowRightLeft, data => `settled ${formatCurrency(data.amount)}`],
+  settle_reversed: [Undo2, data => `reversed a settlement of ${formatCurrency(data.amount)}`],
   removed: [UserMinus, () => "removed a member"],
   left: [LogOut, () => "left the group"],
 };

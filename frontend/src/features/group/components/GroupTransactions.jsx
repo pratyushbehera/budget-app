@@ -17,7 +17,7 @@ export default function GroupTransactions({ group, groupId }) {
         const settlement = tx.kind === "settlement" || (!tx.kind && tx.category === "Settlement" && tx.notes === "Settlement between members");
         const payer = name(tx.paidBy || tx.userId) || "Former member";
         return <details className="fp-more" key={tx.id}>
-          <summary>{settlement ? "Settlement" : tx.notes || "Group expense"} · {formatCurrency(tx.amount)}
+          <summary>{settlement ? tx.reversedAt ? "Reversed settlement" : "Settlement" : tx.notes || "Group expense"} · {formatCurrency(tx.amount)}
             <small>{payer} paid · {tx.date}</small>
           </summary>
           {tx.splitDetails.map(s => <div className="row" key={s._id || s.userId || s.email}>

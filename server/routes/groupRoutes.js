@@ -7,6 +7,7 @@ const {
   getGroupTransactions,
   getGroupSummary,
   settleUp,
+  reverseSettlement,
   updateGroup,
   deleteGroup,
   leaveGroup,
@@ -38,6 +39,7 @@ router.get('/:groupId/transactions', protect, getGroupTransactions);
 router.get('/:groupId/summary', protect, getGroupSummary);
 
 router.post('/:groupId/settle', protect, settleUp);
+router.put('/:groupId/settlements/:id/reverse', protect, reverseSettlement);
 
 router.post('/:groupId/invite', protect, inviteMember);
 

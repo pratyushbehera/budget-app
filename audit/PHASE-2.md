@@ -23,7 +23,24 @@ Use optional `accountId` on POST /api/transactions, PUT /api/transactions/:id an
 
 Each assigned transaction stores one signed cash movement. New personal entries derive the sign from the owner's category. Edits preserve direction unless the category changes. Account balances use opening paise plus signed movements plus active incoming transfers minus active outgoing transfers. Balances include all recorded entries regardless of transaction date. Deletion removes the associated cash effect. Balances are computed on read, so measure query cost before large statement imports.
 
-A group bill of ₹1,500 split three ways still counts as ₹500 spending per participant. Only the payer can explicitly assign the ₹1,500 outflow to their own account. Reassigning the payer clears the previous link. Repayments still adjust group debt only. Sender and receiver account confirmation for settlement cash flows remains future work. Do not classify a repayment as income or spending.
+A group bill of ₹1,500 split three ways still counts as ₹500 spending per participant. Only the payer can explicitly assign the ₹1,500 outflow to their own account. Reassigning the payer clears the previous link. Repayments adjust group debt only. Each side can add one to their own account, as described below. Do not classify a repayment as income or spending.
+
+## Group repayments
+
+A settlement changes group debt and nothing else. The payer can settle part of the debt. Each participant then chooses their own account under Your repayments in the group, or under Group repayments on an account. The payer can also choose it while settling. The payer's account goes down and the receiver's goes up. Neither side can see whether the other chose an account. Spending, income, categories, rollover and reports stay the same.
+
+Only the payer can reverse a settlement. The debt returns once and the record stays, marked as reversed. Account balances do not change. Each participant who had added the repayment sees a prompt to remove it from their own account. To correct an amount, reverse the settlement and settle again.
+
+An account added after the repayment was recorded is not offered, because its opening balance already includes the money. If a balance was reconciled after an older repayment, the adjustment may already include it too, so check the balance preview before saving.
+
+| Method and path | Request | Result |
+|---|---|---|
+| POST /api/groups/:groupId/settle | id, from, to and amount in rupees | The settlement. A retry with the same id returns the first one, even if it was reversed since. Changed details return 409. |
+| PUT /api/groups/:groupId/settlements/:id/reverse | None | Sets reversedAt once. Payer only. |
+| GET /repayments | Optional query groupId, before=<last _id> | Up to 50 newest repayments of the caller, with signed deltaPaise, accountId and the accounts that can be chosen. |
+| PUT /repayments/:id | `{"accountId":"<account ID>"}` or null | Sets, moves or removes the caller's posting. :id is the settlement's _id. A reversed settlement accepts only null. |
+
+The RepaymentPosting collection needs its unique index on (userId, transactionId). No backfill is needed. Deploy the API before the frontend. An older server ignores reversals and these postings, so do not roll back once they are in use. Two different settlements sent at the same moment can still exceed the debt, as noted in Phase 1. Reverse the extra one.
 
 ## Linking older transactions
 

@@ -1,0 +1,94 @@
+const { isObjectIdOrHexString: validId } = require('mongoose');
+const Account = require('../models/Account');
+const Group = require('../models/Group');
+const RepaymentPosting = require('../models/RepaymentPosting');
+const User = require('../models/User');
+const { Transaction } = require('../models/Budget');
+const { active, settlements, settlementSides, storedPaise } = require('../utils/groupLedger');
+
+const LIMIT = 50;
+
+function mine(userId) {
+  return { $and: [settlements, { $or: [
+    { paidBy: userId }, { paidBy: null, userId }, { 'splitDetails.userId': userId },
+  ] }] };
+}
+
+function signedPaise(tx, userId) {
+  return (settlementSides(tx).from === String(userId) ? -1 : 1) * storedPaise(tx.amount);
+}
+
+// An account added after the repayment was recorded already has it in the opening balance.
+// ObjectId timestamps are whole seconds.
+function covered(account, tx) {
+  return Math.floor(account.createdAt.getTime() / 1000) > tx._id.getTimestamp().getTime() / 1000;
+}
+
+exports.list = async (req, res) => {
+  const userId = req.user.id;
+  const { groupId, before } = req.query;
+  if ([groupId, before].some(id => id !== undefined && !validId(id)))
+    return res.status(400).json({ message: 'Invalid group or cursor' });
+  const filter = mine(userId);
+  if (groupId) filter.groupId = groupId;
+  if (before) filter._id = { $lt: before };
+  const rows = await Transaction.find(filter).sort({ _id: -1 }).limit(LIMIT).lean();
+  const others = rows.map(tx => {
+    const { from, to } = settlementSides(tx);
+    return from === String(userId) ? to : from;
+  });
+  const [postings, accounts, groups, people] = await Promise.all([
+    RepaymentPosting.find({ userId, transactionId: { $in: rows.map(tx => tx._id) } }).lean(),
+    Account.find({ userId }).select('createdAt').lean(),
+    Group.find({ _id: { $in: rows.map(tx => tx.groupId) } }).select('name members').lean(),
+    User.find({ _id: { $in: others.filter(validId) } }).select('firstName').lean(),
+  ]);
+  const byId = (items, key = '_id') => new Map(items.map(item => [String(item[key]), item]));
+  const posted = byId(postings, 'transactionId');
+  const groupsById = byId(groups);
+  const names = byId(people);
+  return res.json({
+    more: rows.length === LIMIT,
+    repayments: rows.map((tx, index) => {
+      const group = groupsById.get(String(tx.groupId));
+      return {
+        _id: tx._id, id: tx.id, date: tx.date, groupId: tx.groupId, groupName: group?.name,
+        person: names.get(others[index])?.firstName, deltaPaise: signedPaise(tx, userId),
+        reversedAt: tx.reversedAt, accountId: posted.get(String(tx._id))?.accountId || null,
+        accounts: accounts.filter(account => !covered(account, tx)).map(account => account._id),
+        canReverse: !tx.reversedAt && settlementSides(tx).from === String(userId) &&
+          !!group && !!active(group, userId),
+      };
+    }),
+  });
+};
+
+// Sets, moves or clears only the caller's side. Repeating a request leaves the same single posting.
+exports.confirm = async (req, res) => {
+  const userId = req.user.id;
+  const { accountId } = req.body || {};
+  if (!validId(req.params.id) || (accountId !== null && !validId(accountId)))
+    return res.status(400).json({ message: 'Choose one of your accounts' });
+  const tx = await Transaction.findOne({ ...mine(userId), _id: req.params.id });
+  if (!tx) return res.status(404).json({ message: 'Repayment unavailable' });
+  const key = { userId, transactionId: tx._id };
+  if (accountId === null) {
+    await RepaymentPosting.deleteOne(key);
+    return res.json({ accountId: null });
+  }
+  if (tx.reversedAt) return res.status(409).json({ message: 'This repayment was reversed. Refresh to see the latest.' });
+  const account = await Account.findOne({ userId, _id: accountId });
+  if (!account) return res.status(404).json({ message: 'Account unavailable' });
+  if (covered(account, tx))
+    return res.status(400).json({ message: 'You added this account after the repayment, so its opening balance already includes it.' });
+  const deltaPaise = signedPaise(tx, userId);
+  if (!deltaPaise) return res.status(400).json({ message: 'This repayment has no valid amount' });
+  const save = () => RepaymentPosting.findOneAndUpdate(key,
+    { $set: { accountId }, $setOnInsert: { deltaPaise } }, { upsert: true, runValidators: true });
+  // Two first confirmations at once: the loser updates the row the winner inserted.
+  await save().catch(err => {
+    if (err.code !== 11000) throw err;
+    return save();
+  });
+  return res.json({ accountId });
+};

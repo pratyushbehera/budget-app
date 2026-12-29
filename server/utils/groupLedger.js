@@ -31,6 +31,15 @@ function isSettlement(tx) {
     tx.category === 'Settlement' && tx.notes === 'Settlement between members');
 }
 
+// The same rule as a database filter.
+const settlements = { groupId: { $ne: null }, $or: [
+  { kind: 'settlement' }, { kind: null, category: 'Settlement', notes: 'Settlement between members' },
+] };
+
+function settlementSides(tx) {
+  return { from: String(tx.paidBy || tx.userId), to: String(tx.splitDetails[0]?.userId) };
+}
+
 // Older clients stored settlement amounts with binary float drift, such as 66.67000000000002.
 function storedPaise(value) {
   const units = Math.round(Number(value) * 100);
@@ -53,6 +62,7 @@ function ledger(group, rows) {
   }
   const review = [];
   for (const tx of rows) {
+    if (tx.reversedAt) continue;
     const payer = String(tx.paidBy || tx.userId);
     const amount = storedPaise(tx.amount);
     const allocated = tx.splitDetails.reduce((sum, s) => sum + storedPaise(s.shareAmount), 0);
@@ -76,4 +86,4 @@ function ledger(group, rows) {
   return { balances, review, totalPaid: Object.values(paid).map(m => ({ ...m, amount: m.amount / 100 })) };
 }
 
-module.exports = { paise, active, splitError, isSettlement, ledger };
+module.exports = { paise, active, splitError, isSettlement, settlements, settlementSides, storedPaise, ledger };

@@ -7,6 +7,7 @@ import GroupSummary from "../features/group/components/GroupSummary";
 import GroupMembers from "../features/group/components/GroupMembers";
 import GroupTransactions from "../features/group/components/GroupTransactions";
 import GroupActivityList from "../features/group/components/GroupActivityList";
+import { Repayments } from "../features/accounts/components/Repayments";
 import { LoadingPage } from "../shared/components/LoadingPage";
 
 const GroupPage = () => {
@@ -37,6 +38,7 @@ const GroupPage = () => {
       <div className="fp-columns">
         <div>
           <GroupSummary groupId={groupId} />
+          <div className="fp-ui"><Repayments groupId={groupId} /></div>
           <details className="fp-more">
             <summary>Members and invitations</summary>
             <GroupMembers members={group.members} owner={group.createdBy} isAdmin={isAdmin} groupId={groupId} />

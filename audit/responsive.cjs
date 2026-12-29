@@ -25,7 +25,9 @@ const fixtures = {
     {_id:"n1",type:"Reminder",title:"Rent is due",message:"₹18,000 due tomorrow",isRead:false,createdAt:"2026-09-04T10:00:00Z"},
     {_id:"n2",type:"Group",title:"Expense added",message:"Rahul added ₹1,500 to Goa Trip",isRead:false,createdAt:"2026-09-03T10:00:00Z"},
     {_id:"n3",type:"Insight",title:"Weekly insight",message:"You spent ₹850 on eating out",isRead:true,createdAt:"2026-09-02T10:00:00Z"}],
-  ["/api/groups/"+group._id+"/summary"]:{rawBalances:{},settlements:[],totalPaid:[]}
+  ["/api/groups/"+group._id+"/summary"]:{rawBalances:{},settlements:[],totalPaid:[]},
+  "/api/v1/accounts/repayments":{more:false,repayments:[{_id:"p1",id:"p1",date:"2026-09-02",groupId:group._id,groupName:"Trip",
+    person:"Riya",deltaPaise:30050,accountId:null,accounts:["bank"],canReverse:false}]}
 };
 const assert = require("node:assert/strict");
 const cats = ["Eating out","Travel","Shopping","Salary"].map((name,i)=>({

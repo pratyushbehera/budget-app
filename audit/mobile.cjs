@@ -13,7 +13,8 @@ const fixtures = {
   "/api/categories":[{_id:"000000000000000000000005",name:"Dinner",type:"Expense",group:"Wants"}],
   "/api/groups":[group],
   ["/api/groups/"+group._id]:group,
-  ["/api/groups/"+group._id+"/summary"]:{rawBalances:{},settlements:[],totalPaid:[]}
+  ["/api/groups/"+group._id+"/summary"]:{rawBalances:{},settlements:[],totalPaid:[]},
+  "/api/v1/accounts/repayments":{more:false,repayments:[]}
 };
 (async () => {
   const browser = await chromium.launch({executablePath:process.env.CHROMIUM || "/usr/bin/chromium"});

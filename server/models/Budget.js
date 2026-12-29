@@ -45,6 +45,8 @@ const TransactionSchema = new mongoose.Schema({
     },
   ],
   posting: { type: PostingSchema, select: false },
+  // Settlements only. A reversed one stays visible and stops counting towards group debt.
+  reversedAt: Date,
   isRecurring: { type: Boolean, default: false },
   recurringInstanceId: {
     type: mongoose.Schema.Types.ObjectId,

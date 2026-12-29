@@ -2,17 +2,19 @@ const { isObjectIdOrHexString: validId } = require('mongoose');
 const Adjustment = require('../models/BalanceAdjustment');
 const Account = require('../models/Account');
 const Transfer = require('../models/Transfer');
+const RepaymentPosting = require('../models/RepaymentPosting');
 const { Transaction } = require('../models/Budget');
 const { balances, ownedAccounts } = require('../utils/accountLedger');
 
 async function currentAccounts(userId) {
   const accounts = await ownedAccounts(userId).lean();
-  const [postings, transfers, adjustments] = await Promise.all([
+  const [postings, transfers, adjustments, repayments] = await Promise.all([
     Transaction.find({ 'posting.userId': userId }).select('posting').lean(),
     Transfer.find({ userId, reversedAt: null }).select('from to amountPaise').lean(),
     Adjustment.find({ userId }).select('accountId deltaPaise sequence').lean(),
+    RepaymentPosting.find({ userId }).select('accountId deltaPaise').lean(),
   ]);
-  return balances(accounts, postings, transfers, adjustments);
+  return balances(accounts, postings, transfers, adjustments, repayments);
 }
 
 exports.list = async (req, res) => {
