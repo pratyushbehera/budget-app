@@ -114,7 +114,7 @@ exports.updateProfile = async (req, res) => {
     if (!user) return res.status(404).json({ message: 'User not found' });
 
     user.firstName = req.body.firstName || user.firstName;
-    user.lastName = req.body.lastName || user.lastName;
+    if (typeof req.body.lastName === 'string') user.lastName = req.body.lastName;
     user.email = req.body.email || user.email;
     if (req.body.password) user.password = req.body.password;
     if (typeof req.body.weeklyEmail === 'boolean') user.weeklyEmail = req.body.weeklyEmail;

@@ -8,7 +8,7 @@ import Input from "@/shared/system/FormField/Input";
 import { useToast } from "../../../contexts/ToastContext";
 
 const signupSchema = yup.object().shape({
-  name: yup.string().required("Full Name is required"),
+  name: yup.string().trim().required("Full Name is required"),
   email: yup
     .string()
     .email("Please enter a valid email")
@@ -40,9 +40,10 @@ export default function SignupForm({ invitedEmail = "" }) {
 
   const onSubmit = async (data) => {
     try {
+      const [firstName, ...rest] = data.name.trim().split(/\s+/);
       const registerData = {
-        firstName: data.name.split(" ")[0],
-        lastName: data.name.split(" ").slice(1).join(" ") || "",
+        firstName,
+        lastName: rest.join(" "),
         email: data.email,
         password: data.password,
       };

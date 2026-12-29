@@ -43,7 +43,7 @@ exports.check = async ({server,alex,riya,a,b}) => {
     assert.equal((await Group.findById(group._id)).members.filter(m=>m.email===email).length,1);
 
     // The invitation appears once they prove they own the address, not before.
-    const [created] = await send('auth/signup',{firstName:'Nia',lastName:'Example',email,password:'synthetic-pass'});
+    const [created] = await send('auth/signup',{firstName:'Nia',lastName:'',email,password:'synthetic-pass'});
     assert.equal(created,201);
     const linked = async () => (await Group.findById(group._id)).members.find(m=>m.email===email).userId;
     const otp = mail.sent.at(-1).text.match(/\d{6}/)[0];
@@ -52,6 +52,7 @@ exports.check = async ({server,alex,riya,a,b}) => {
     const [verified,{token}] = await send('auth/verify-email',{email,otp});
     assert.equal(verified,200);
     const nia = await User.findOne({email});
+    assert.equal(nia.lastName,'');
     assert.equal(String(await linked()),nia.id);
     assert.deepEqual((await send('groups',undefined,token))[1].map(g=>g._id),[group._id]);
     assert.equal((await send('groups/invites/accept',{groupId:group._id},token))[0],200);
