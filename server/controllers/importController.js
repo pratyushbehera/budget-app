@@ -1,8 +1,13 @@
 const { createHash } = require('node:crypto');
-const { isObjectIdOrHexString: validId } = require('mongoose');
+const { isObjectIdOrHexString: validId, Types: { ObjectId } } = require('mongoose');
 const Account = require('../models/Account');
 const Category = require('../models/Category');
+const HistoryBatch = require('../models/HistoryBatch');
 const { Transaction } = require('../models/Budget');
+const { indiaDay } = require('../utils/recurringDate');
+const { matchRow, recordedMoney } = require('../utils/statementMatches');
+
+const LIMIT = 500;
 
 function validRow(row) {
   return row && typeof row.date === 'string' && /^[1-9]\d{3}-\d\d-\d\d$/.test(row.date) &&
@@ -19,35 +24,42 @@ function identity(user, account, row) {
   return `import-${  createHash('sha256').update(JSON.stringify([user, account, ...key])).digest('hex')}`;
 }
 
+// A simultaneous import may have written some entries first. List only the ones this batch holds.
+async function trimBatch(batchId, rows, ids) {
+  const held = await Transaction.find({ 'posting.historyBatchId':batchId }).select('id').lean();
+  if (!held.length) return HistoryBatch.deleteOne({ _id:batchId });
+  return HistoryBatch.updateOne({ _id:batchId }, { $set:{
+    entries:held.map(({ _id }) => ({ transactionId:_id, version:0 })),
+    totalPaise:held.reduce((sum,{ id }) => sum + rows[ids.indexOf(id)].units,0) } });
+}
+
 exports.processStatement = async (req, res) => {
-  const { rows, accountId, confirm } = req.body || {};
+  const { rows, accountId, confirm, keepBalance = false } = req.body || {};
   const userId = req.user.id;
-  if (!validId(accountId) || !Array.isArray(rows) || !rows.length || rows.length > 100 ||
-      !rows.every(validRow) || typeof confirm !== 'boolean')
-    return res.status(400).json({ message:'Check the account, dates and amounts. Import up to 100 rows.' });
+  if (!validId(accountId) || !Array.isArray(rows) || !rows.length || rows.length > LIMIT ||
+      !rows.every(validRow) || typeof confirm !== 'boolean' || typeof keepBalance !== 'boolean')
+    return res.status(400).json({ message:`Check the account, dates and amounts. Import up to ${LIMIT} rows.` });
   const account = await Account.findOne({ userId, _id:accountId });
   if (!account) return res.status(404).json({ message:'Account unavailable' });
   const categories = await Category.find({ userId }).lean();
   const byId = new Map(categories.map(c => [String(c._id), c]));
   const ids = rows.map(row => identity(userId, account.id, row));
-  const existing = await Transaction.find({ userId, $or:[
-    { id:{ $in:ids } }, { date:{ $in:rows.map(row=>row.date) },groupId:null },
-  ] }).select('id date categoryId amount +posting').lean();
+  const [existing, recorded] = await Promise.all([
+    Transaction.find({ userId, id:{ $in:ids } }).select('id').lean(),
+    recordedMoney(userId, account, rows, byId),
+  ]);
   const seen = new Set(existing.map(t=>t.id));
-  const matches = new Set();
-  for (const tx of existing) {
-    if (tx.posting && String(tx.posting.accountId) !== account.id) continue;
-    const sign = byId.get(String(tx.categoryId))?.type === 'Income' ? 1 : -1;
-    matches.add(`${tx.date  }:${  tx.posting?.deltaPaise || sign * Math.round(tx.amount*100)}`);
-  }
+  // The opening balance already includes entries up to the day the account was added.
+  const openedOn = indiaDay(account.createdAt);
+  const matches = [];
   const documents = [];
   const statuses = [];
   for (const [index,row] of rows.entries()) {
     const id = ids[index];
-    const key = `${row.date  }:${  row.units}`;
-    const status = seen.has(id) ? 'duplicate' : matches.has(key) ? 'possible' : 'new';
+    const match = seen.has(id) ? null : matchRow(row, recorded);
+    const status = seen.has(id) ? 'duplicate' : match ? 'possible' : 'new';
     seen.add(id);
-    matches.add(key);
+    matches.push(match);
     statuses.push(status);
     if (!confirm || status === 'duplicate' || (status === 'possible' && row.allowMatch !== true)) continue;
     const category = byId.get(row.categoryId);
@@ -57,17 +69,27 @@ exports.processStatement = async (req, res) => {
       amount:Math.abs(row.units)/100, categoryId:category._id, category:category.name,
       posting:{ userId, accountId:account._id, categoryId:category._id, deltaPaise:row.units } });
   }
-  if (!confirm) return res.json({ statuses });
+  if (!confirm) return res.json({ statuses, matches, openedOn });
   let added = 0;
   if (documents.length) {
+    const covered = keepBalance ? documents.filter(document => document.date <= openedOn) : [];
+    const batchId = new ObjectId();
+    for (const { posting } of covered) Object.assign(posting, { deltaPaise:0, historyBatchId:batchId });
     // The unique transaction ID also guards simultaneous retries. Never mutate an existing entry.
     const operations = await Promise.all(documents.map(async document => {
       const transaction = new Transaction(document);
+      document._id = transaction._id;
       await transaction.validate();
       return { updateOne:{ filter:{ id:document.id },update:{ $setOnInsert:transaction.toObject() },upsert:true } };
     }));
+    // Linked the same way as older entries, so the account's history can list and undo the batch.
+    if (covered.length) await HistoryBatch.create({ _id:batchId, userId, accountId:account._id,
+      requestId:`import-${batchId}`,
+      entries:covered.map(({ _id }) => ({ transactionId:_id, version:0 })),
+      totalPaise:covered.reduce((sum,{ id }) => sum + rows[ids.indexOf(id)].units,0) });
     const result = await Transaction.bulkWrite(operations, { ordered:false });
     added = result.upsertedCount;
+    if (covered.length && added < documents.length) await trimBatch(batchId, rows, ids);
   }
   res.json({ added, skipped:rows.length-added });
 };

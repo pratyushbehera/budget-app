@@ -41,8 +41,10 @@ Start with [account rules](audit/PHASE-2.md), the read-only [preview](audit/acco
 
 ## 17 · Statement matching and duplicate review
 
-- [ ] Extend [saved import layouts](audit/IMPORTS.md) with a review queue for likely matches against existing manual entries and transfers.
-- [ ] Show the proposed match and its balance impact before saving. Let users keep legitimate repeated purchases.
+- [x] Extend [saved import layouts](audit/IMPORTS.md) with a review queue for likely matches against existing manual entries and transfers.
+- [x] Show the proposed match and its balance impact before saving. Let users keep legitimate repeated purchases.
+
+**In review (29 Dec 2026)** — Built with PDF statement upload on branch claude/project-thread-pfwrac. Matches cover manual entries, transfers, group expenses and repayments. Entries the opening balance already includes keep today's balance by default, following the Phase 14 decision. See [import rules](audit/IMPORTS.md). Still to do: check statements from the owner's own banks.
 
 **Acceptance** — Reimporting a statement cannot silently double-post. Equal amounts on the same date remain individually reviewable. Canceling makes no changes. Extend [import browser tests](audit/import-browser.cjs).
 

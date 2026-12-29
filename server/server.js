@@ -19,6 +19,8 @@ const app = express();
 const PORT = process.env.PORT || 5001;
 
 app.use(cors({ origin: process.env.FRONTEND_URL }));
+// A long statement needs more room than other requests.
+app.use('/api/v1/imports', express.json({ limit: '1mb' }));
 app.use(express.json());
 app.use('/api', (req, res, next) => {
   res.set('Cache-Control', 'private, no-store');

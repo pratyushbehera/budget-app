@@ -1,4 +1,6 @@
 import { validMapping } from "./layout.js";
+import { parsePdf } from "./pdf.js";
+import { MAX_ENTRIES } from "./pdfTable.js";
 import Papa from "papaparse";
 
 const fields = {
@@ -34,8 +36,8 @@ export function parseStatement(text) {
     if (result.errors.length) throw Error("Check the CSV delimiter and quotation marks.");
     [headers, ...rows] = result.data;
   }
-  if (!headers || headers.length > 60 || !rows.length || rows.length > 100)
-    throw Error("Choose a header and 1–100 entries, with up to 60 columns.");
+  if (!headers || headers.length > 60 || !rows.length || rows.length > MAX_ENTRIES)
+    throw Error(`Choose a header and 1–${MAX_ENTRIES} entries, with up to 60 columns.`);
   const keys = headers.map(h => h.toLowerCase().replace(/[^a-z]/g, "").replace(/inr$/, ""));
   const mapping = Object.fromEntries(Object.entries(fields).map(([key, regex]) =>
     [key, keys.findIndex(h => regex.test(h))],
@@ -45,6 +47,14 @@ export function parseStatement(text) {
   if (currency >= 0 && rows.some(row => row[currency]?.trim().toUpperCase() !== "INR"))
     throw Error("Only INR statements are supported.");
   return { bankFormat, headers: headers.map((name, column) => ({ name, column })), rows, mapping };
+}
+
+// PDF rows arrive already read, so they skip column mapping and saved layouts.
+export async function parseStatementPdf(bytes, password, reader) {
+  const table = await parsePdf(bytes, password, reader);
+  return { ...table, bankFormat: true,
+    headers: ["Date", "Description", "Amount", "Reference"].map((name, column) => ({ name, column })),
+    mapping: { date: 0, notes: 1, amount: 2, debit: -1, credit: -1, reference: 3, category: -1 } };
 }
 
 function units(value) {
@@ -71,13 +81,16 @@ export function mapRows(file, mapping, order, categories) {
         !Number.isFinite(Date.parse(date)) || !new Date(date).toISOString().startsWith(date) ||
         !amount || Math.abs(amount) > 999999999999 || debit < 0 || credit < 0 || (credit && debit) ||
         notes.length > 200 || reference.length > 100)
-      return { entry: index + 1, error: `Entry ${index + 1} · Check date, amount, field lengths and columns.` };
+      return { entry: index + 1, error: file.pdf
+        ? `${date} · ${notes || "No description"} · Could not tell the amount or direction. Add it yourself.`
+        : `Entry ${index + 1} · Check date, amount, field lengths and columns.` };
     const type = amount > 0 ? "Income" : "Expense";
     const choices = categories.filter(c => c.type === type);
     const hint = get("category").toLowerCase();
     const suggestion = choices.find(c => c.name.toLowerCase() === hint) ||
       choices.find(c => notes.toLowerCase().includes(c.name.toLowerCase())) ||
       (choices.length === 1 ? choices[0] : null);
-    return { entry: index + 1, date, notes, reference, units: amount, categoryId: suggestion?._id || "" };
+    return { entry: index + 1, date, notes, reference, units: amount, categoryId: suggestion?._id || "",
+      ...(file.pdf && { gap: file.gaps[index] }) };
   });
 }

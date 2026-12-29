@@ -24,7 +24,7 @@ test("month-first, precision, ambiguous mappings and size limits",()=>{
   assert.equal(read("Date;Amount\n12/14/2024;1.10","MDY")[0].date,"2024-12-14");
   assert.ok(read("Date,Amount\n2024-01-01,1.234")[0].error);
   assert.throws(()=>read("Date,Balance\n2024-01-01,5"));
-  assert.throws(()=>read("Date,Amount\n"+"2024-01-01,5\n".repeat(101)));
+  assert.throws(()=>read("Date,Amount\n"+"2024-01-01,5\n".repeat(501)));
 });
 
 import { identifyLayout, layoutKey, serializeLayout, restoreLayout } from "../frontend/src/features/imports/layout.js";
