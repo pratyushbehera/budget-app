@@ -4,6 +4,7 @@ import { Plus } from "lucide-react";
 import { useGroups } from "../services/groupApi";
 import GroupCard from "../features/group/components/GroupCard";
 import { InviteCard } from "../features/group/components/InviteCard";
+import { PeopleBalances } from "../features/group/components/PeopleBalances";
 import CreateGroupModal from "../features/group/components/CreateGroup";
 import Tab from "../shared/components/Tab";
 import { LoadingPage } from "../shared/components/LoadingPage";
@@ -46,6 +47,8 @@ const GroupsPage = () => {
           {pendingGroups.map(g => <InviteCard key={g._id} group={g} />)}
         </section>
       )}
+
+      <PeopleBalances userId={user?._id} />
 
       {/* Main Content Sections */}
       <div className="space-y-5">

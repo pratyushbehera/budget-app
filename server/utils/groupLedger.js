@@ -46,6 +46,12 @@ function storedPaise(value) {
   return Number.isSafeInteger(units) && units >= 0 ? units : NaN;
 }
 
+// Signed cash effect for one side. A payment across groups counts once, as the net amount.
+function repaymentPaise(tx, userId) {
+  if (tx.batch) return (String(tx.userId) === String(userId) ? -tx.batch.paidPaise : tx.batch.paidPaise) || 0;
+  return (settlementSides(tx).from === String(userId) ? -1 : 1) * storedPaise(tx.amount);
+}
+
 // They also rounded every share separately, so ₹100 split three ways was saved as 3 × ₹33.33.
 // Each share can be off by half a paisa. Anything beyond that is a real mismatch.
 function roundingOnly(amount, allocated, count) {
@@ -86,4 +92,23 @@ function ledger(group, rows) {
   return { balances, review, totalPaid: Object.values(paid).map(m => ({ ...m, amount: m.amount / 100 })) };
 }
 
-module.exports = { paise, active, splitError, isSettlement, settlements, settlementSides, storedPaise, ledger };
+// Who should pay whom. Debtors and creditors keep a fixed order, so paying one suggestion in full or in
+// part leaves every other suggestion unchanged. Settling across groups depends on that.
+function suggestions(balances) {
+  const people = Object.keys(balances).sort();
+  const debtors = people.filter(id => balances[id] < 0).map(id => ({ id, left: -balances[id] }));
+  const creditors = people.filter(id => balances[id] > 0).map(id => ({ id, left: balances[id] }));
+  const result = [];
+  while (debtors.length && creditors.length) {
+    const [debtor] = debtors, [creditor] = creditors;
+    const units = Math.min(debtor.left, creditor.left);
+    result.push({ from: debtor.id, to: creditor.id, units });
+    debtor.left -= units;
+    creditor.left -= units;
+    if (!debtor.left) debtors.shift();
+    if (!creditor.left) creditors.shift();
+  }
+  return result;
+}
+
+module.exports = { repaymentPaise, suggestions, paise, active, splitError, isSettlement, settlements, settlementSides, storedPaise, ledger };

@@ -16,6 +16,7 @@ const {
   acceptInvite,
   getGroupActivity,
 } = require('../controllers/groupController');
+const { getBalances, settleAll } = require('../controllers/settleAllController');
 const protect = require('../middleware/authMiddleware');
 
 // CREATE group
@@ -23,6 +24,10 @@ router.post('/', protect, createGroup);
 
 // Get all groups for logged user
 router.get('/', protect, getMyGroups);
+
+// One balance per person across every shared group
+router.get('/balances', protect, getBalances);
+router.post('/balances/:memberId/settle', protect, settleAll);
 
 // Get specific group details
 router.get('/:groupId', protect, getGroupDetails);

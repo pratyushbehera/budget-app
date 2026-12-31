@@ -214,6 +214,7 @@ async function run() {
     await require('./notifications.cjs')({alex,riya,a,b});
     await require('./history.cjs')({alex,riya,a,b,category,income,bank,groupId:group.id});
     await require('./repayments.cjs')({api});
+    await require('./settle-all.cjs')({api});
     await require('./cards.cjs')({api,riya});
     await require('./chat.cjs').check({server,alex,a,b});
     if (process.env.CHECK_BROWSER === '1') {

@@ -42,6 +42,25 @@ An account added after the repayment was recorded is not offered, because its op
 
 The RepaymentPosting collection needs its unique index on (userId, transactionId). No backfill is needed. Deploy the API before the frontend. An older server ignores reversals and these postings, so do not roll back once they are in use. Two different settlements sent at the same moment can still exceed the debt, as noted in Phase 1. Reverse the extra one.
 
+## Settling a person across groups
+
+Groups shows one balance per person, added up over every group you both belong to. The amounts are the same suggestions each group page shows. A settlement clears all of them with one payment of the net amount. If you owe ₹500 in one group and are owed ₹200 in another, you pay ₹300 and both groups clear. When the amounts are equal, either person can clear them with no payment.
+
+Each group stores its own settlement, and all of them share a hidden batch. Other group members see only their group's settlement. The batch counts once, as the net amount, in Your repayments, account balances and statement matching. The person who recorded it can reverse it, which restores every group together. They must still belong to all of those groups.
+
+Only the person who owes overall can record it, always for the full amount. Settle part of a debt from the group page. A group with mismatched shares is left out until it is fixed. Debts to former members stay on the group page.
+
+Suggestions now pair debtors and creditors in a fixed order. Before, they were sorted by amount, so clearing one suggestion could create another between the same two people. Balances are unchanged, but a group of four or more may suggest different pairs than before.
+
+| Method and path | Request | Result |
+|---|---|---|
+| GET /api/groups/balances | None | people with netPaise and groups, and the groups on hold in review. Positive amounts are owed to the caller. |
+| POST /api/groups/balances/:memberId/settle | `{"id":"<UUID>","legs":[{"groupId":"<ID>","deltaPaise":-50000}]}` | Settles exactly the amounts the caller saw. A retry with the same id returns the first result and finishes an interrupted one. If a balance changed, 409 and nothing is recorded. |
+
+No migration is needed. Deploy the API before the frontend. Do not roll the server back once these settlements exist, because an older version would count each group's amount separately in accounts. The race between two different settlements noted above applies here too.
+
+Tests: [API](settle-all.cjs) and [browser](settle-all-browser.cjs).
+
 ## Credit cards
 
 A card is an account of type card. Its balance is negative while money is owed, and screens show the amount owed. A purchase counts as spending on the day it is made. Paying the bill is a transfer from another account to the card, so it changes no income, spending, category, rollover or report. Record cards from Home, Add account.

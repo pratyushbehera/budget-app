@@ -35,6 +35,15 @@ export const useGroupSummary = (groupId) =>
     enabled: !!groupId,
   });
 
+export const useSharedBalances = (userId) =>
+  useQuery({
+    queryKey: ["group-balances", userId],
+    queryFn: () => api.get("/api/groups/balances"),
+    enabled: !!userId,
+    // Any group expense can change these, so check again on every visit.
+    staleTime: 0,
+  });
+
 export const useGroupActivity = (groupId) =>
   useQuery({
     queryKey: ["group-activity", groupId],
@@ -70,7 +79,7 @@ export const useUpdateGroup = (groupId) => {
 ----------------------------------------------------- */
 
 const refreshSettlements = (qc) => Promise.all(
-  ["group", "group-activity", "repayments", "accounts"].map(key => qc.invalidateQueries({ queryKey: [key] })),
+  ["group", "group-balances", "group-activity", "repayments", "accounts"].map(key => qc.invalidateQueries({ queryKey: [key] })),
 );
 
 export const useSettleUp = (groupId) => {
@@ -85,6 +94,21 @@ export const useSettleUp = (groupId) => {
     },
 
     onSuccess: () => refreshSettlements(qc),
+  });
+};
+
+export const useSettleAll = (memberId) => {
+  const qc = useQueryClient();
+
+  return useMutation({
+    mutationFn: async ({ settlement, accountId }) => {
+      const { transactionId } = await api.post(`/api/groups/balances/${memberId}/settle`, settlement);
+      if (!accountId) return {};
+      return confirmRepayment({ id: transactionId, accountId }).then(() => ({}), accountError => ({ accountError }));
+    },
+
+    // Also after an error: a balance that changed meanwhile is the usual reason.
+    onSettled: () => refreshSettlements(qc),
   });
 };
 
