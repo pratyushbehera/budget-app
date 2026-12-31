@@ -16,6 +16,9 @@ const fixtures = {
   "/api/auth/me":users[0],
   "/api/categories":[{_id:"000000000000000000000005",name:"Dinner",type:"Expense",group:"Wants"}],
   "/api/groups":[group,invite],
+  "/api/groups/balances":{review:[{groupId:"g9",name:"Old flat"}],people:[
+    {id:"p1",name:"Rahul",netPaise:-30000,groups:[{groupId:"000000000000000000000004",name:"Goa Trip",deltaPaise:-50000},{groupId:"g2",name:"Office lunches with a long name",deltaPaise:20000}]},
+    {id:"p2",name:"Priya",netPaise:125000,groups:[{groupId:"000000000000000000000004",name:"Goa Trip",deltaPaise:125000}]}]},
   ["/api/groups/"+group._id]:group,
   ["/api/groups/"+group._id+"/activity"]:[
     {_id:"a1",type:"transaction",actorId:users[0],data:{amount:1500},createdAt:"2026-09-04T10:00:00Z"},
@@ -256,6 +259,16 @@ Object.assign(fixtures,{
   await click("Decline");
   await page.getByText("Flat 4B").waitFor({state:"detached"});
   await capture("AppGroups");
+  for(const width of [320,1280,390]){
+    await page.setViewportSize({width,height:844});
+    await page.getByRole("region",{name:"Balances with people"}).getByRole("button").filter({hasText:"Rahul"}).click();
+    const sheet=page.getByRole("dialog",{name:"You and Rahul"});
+    await sheet.getByText("You pay Rahul",{exact:true}).waitFor();
+    assert.ok(await sheet.evaluate(el=>el.scrollWidth<=el.clientWidth),"Settle sheet overflows");
+    await capture("AppSettleAll"+width);
+    await click("Close");
+    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+  }
   await click("Joined");
   await page.getByText("You haven't joined any groups yet.").waitFor();
   await click("Switch theme");

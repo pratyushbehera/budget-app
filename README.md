@@ -16,7 +16,7 @@ FinPal is a comprehensive personal finance application designed to help users tr
 
 *   **Smart Budgeting:** Plan and track income, fixed needs, variable wants, savings, and annual/irregular expenses.
 *   **Transaction Management:** Add, filter, search, and export transactions.
-*   **Group Expenses:** Create groups, split bills, and track shared expenses with friends and family.
+*   **Group Expenses:** Create groups, split bills, and track shared expenses with friends and family. See one balance per person across all shared groups and settle it with a single payment.
 *   **Recurring Payments:** Manage subscriptions and regular bills with automated tracking.
 *   **Visual Analytics:**
     *   Interactive dashboard with summary cards.

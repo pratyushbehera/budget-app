@@ -1,8 +1,8 @@
 # FinPal roadmap
 
-**Merged · Phase 14** — In main since [PR 36](https://github.com/pratyushbehera/budget-app/pull/36).
+**Merged · Phases 14, 15, 17 and 19** — In main since PRs [36](https://github.com/pratyushbehera/budget-app/pull/36), [50](https://github.com/pratyushbehera/budget-app/pull/50), [51](https://github.com/pratyushbehera/budget-app/pull/51) and [52](https://github.com/pratyushbehera/budget-app/pull/52).
 
-**In review · Phase 15** — On branch claude/project-thread-2d4w6m. Phases 16–18 are suggestions in priority order. A phase number does not imply release approval.
+**In review · Phase 20** — On branch claude/project-thread-5lx654. Phases 21–23 follow, one at a time. The owner asked for phases 20–23 on 31 Dec 2026. Phases 16 and 18 are still open. A phase number does not imply release approval.
 
 ## Starting point on main
 
@@ -44,7 +44,7 @@ Start with [account rules](audit/PHASE-2.md), the read-only [preview](audit/acco
 - [x] Extend [saved import layouts](audit/IMPORTS.md) with a review queue for likely matches against existing manual entries and transfers.
 - [x] Show the proposed match and its balance impact before saving. Let users keep legitimate repeated purchases.
 
-**In review (29 Dec 2026)** — Built with PDF statement upload on branch claude/project-thread-pfwrac. Matches cover manual entries, transfers, group expenses and repayments. Entries the opening balance already includes keep today's balance by default, following the Phase 14 decision. See [import rules](audit/IMPORTS.md). Still to do: check statements from the owner's own banks.
+**Merged (29 Dec 2026)** — Built with PDF statement upload. Matches cover manual entries, transfers, group expenses and repayments. Entries the opening balance already includes keep today's balance by default, following the Phase 14 decision. See [import rules](audit/IMPORTS.md). Still to do: check statements from the owner's own banks.
 
 **Acceptance** — Reimporting a statement cannot silently double-post. Equal amounts on the same date remain individually reviewable. Canceling makes no changes. Extend [import browser tests](audit/import-browser.cjs).
 
@@ -60,7 +60,44 @@ Start with [account rules](audit/PHASE-2.md), the read-only [preview](audit/acco
 - [x] Track what is owed on a card, with statement day, due day and optional limit. Purchases count as spending when made.
 - [x] Pay a bill as a transfer that leaves spending and budget unchanged. Remind three days before the due date and on it.
 
-**In review (29 Dec 2026)** — The owner asked for this ahead of phases 16 and 18. On branch claude/project-thread-14o0va. See [card rules](audit/PHASE-2.md#credit-cards). Interest, fees, minimum due and EMIs are out of scope.
+**Merged (29 Dec 2026)** — The owner asked for this ahead of phases 16 and 18. See [card rules](audit/PHASE-2.md#credit-cards). Interest, fees, minimum due and EMIs are out of scope.
+
+## 20 · One balance per person across groups
+
+- [x] Show the total owed to and by each person over every shared group, with the amount in each group.
+- [x] Settle a person once. Each shared group gets its own settlement, so amounts due in both directions clear together.
+- [x] Reverse the whole payment at once. Count it as one entry in each person's private account and in statement matching.
+
+**In review (31 Dec 2026)** — Only the person who owes overall can record it, for the full amount. Partial payments stay on the group page. Groups on hold are left out and named. See [settling rules](audit/PHASE-2.md#settling-a-person-across-groups) and [tests](audit/settle-all.cjs).
+
+**Acceptance example** — You owe Asha ₹500 in Goa and she owes you ₹200 in Flat. You pay ₹300 once. Both groups show nothing between you, your account drops by ₹300 and other Goa members see only the ₹500 settlement.
+
+## 21 · Group QR code and PDF export
+
+- [ ] Show a QR code and link to join on the group page. The link must be revocable and expire. A signed-out person signs up or signs in and returns to the group. Opening the link must ask before joining.
+- [ ] Export a group as PDF with members, expenses, each person's share, settlements and current balances.
+
+**To settle first** — Only the group admin can invite today. Recommend that only the admin can create or turn off the link, and that anyone holding it can join without approval.
+
+**Acceptance** — An expired, revoked or guessed link never reveals the group. Joining twice adds one member. The PDF matches the group page to the paise, prints ₹ and long names correctly and leaves out private accounts.
+
+## 22 · Monthly group summary email
+
+- [ ] Email each active member a monthly summary per group in the current email theme, with the month's spending, their share and who owes whom. Skip a group when everything is settled.
+- [ ] Let each member unsubscribe per group, from a link in the email and from the group page, without affecting other groups or other members.
+
+**Watch out** — GitHub starts this repository's scheduled runs hours late, so the job must use the previous month by date and send at most once per member, group and month. The email link must work without signing in and only change that one setting. Turning the schedule on sends real email, so confirm with the owner first.
+
+**Acceptance** — A repeated or late run sends nothing twice. A settled group, an unsubscribed member and a pending invitee get no email.
+
+## 23 · Goals
+
+- [ ] Add, edit and delete goals with a name, target and optional deadline.
+- [ ] Contribute to a goal and correct a contribution. Show progress, contribution history and the monthly amount needed.
+
+**To settle first** — An account can already hold one savings goal, tracked by its balance. Decide whether those move to the new goals, and whether a contribution only sets money aside or also records a transfer. Recommend keeping one Goals page for both, with the transfer optional.
+
+**Acceptance** — Contributions never count as spending or income. Deleting a goal keeps account balances unchanged. Progress matches the contributions to the paise.
 
 ## Release and scope notes
 

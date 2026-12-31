@@ -8,7 +8,11 @@ import { balanceText } from "../card.mjs";
 
 const money = value => formatCurrency(value / 100);
 const day = date => new Date(`${date}T12:00:00`).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
-const title = item => item.deltaPaise < 0 ? `You paid ${item.person || "a former member"}` : `${item.person || "A former member"} paid you`;
+const title = item => !item.deltaPaise ? `You and ${item.person || "a former member"} cancelled out equal amounts` : item.deltaPaise < 0 ? `You paid ${item.person || "a former member"}` : `${item.person || "A former member"} paid you`;
+
+const amount = item => item.deltaPaise ? ` ${money(Math.abs(item.deltaPaise))}` : "";
+const cleared = across => across.map(group =>
+  `${group.name || "Deleted group"} (${money(Math.abs(group.deltaPaise))} ${group.deltaPaise < 0 ? "you owed" : "owed to you"})`).join(" · ");
 
 function ChooseAccount({ item, accounts, onClose }) {
   const [accountId, setAccount] = useState(item.accountId || "");
@@ -44,7 +48,8 @@ function Reverse({ item, onClose }) {
   const request = useReverseSettlement();
   return <ConfirmSheet title="Reverse repayment" action="Reverse" request={request} onClose={onClose}
     onConfirm={() => request.mutate(item, { onSuccess: onClose })}>
-    The {money(Math.abs(item.deltaPaise))} debt to {item.person || "this member"} returns and they are notified. No account balance changes. To correct an amount, reverse this and settle again.
+    {item.across ? `This brings back what it settled: ${cleared(item.across)}. ${item.person || "The other member"} is notified. No account balance changes.` :
+      `The ${money(Math.abs(item.deltaPaise))} debt to ${item.person || "this member"} returns and they are notified. No account balance changes. To correct an amount, reverse this and settle again.`}
   </ConfirmSheet>;
 }
 
@@ -58,6 +63,7 @@ function Status({ item, name, clear, choose }) {
     <small>{item.deltaPaise < 0 ? "Paid from" : "Received in"} {name}</small>
     <button className="secondary" onClick={choose}>Change account</button>
   </>;
+  if (!item.deltaPaise) return <small>No money changed hands</small>;
   if (item.accounts.length) return <button className="secondary" onClick={choose}>Add to your account</button>;
   return <small>Not in your accounts</small>;
 }
@@ -78,8 +84,9 @@ export function Repayments({ groupId }) {
     <small>Your account choices are private. Other members can’t see them.</small>
     {clear.error && <p role="alert">{clear.error.message}</p>}
     {rows.map(item => <div key={item._id} className="panel grid gap-2 [overflow-wrap:anywhere]" data-repayment={item.id}>
-      <b>{title(item)} {money(Math.abs(item.deltaPaise))}</b>
-      <small>{day(item.date)}{!groupId && ` · ${item.groupName || "Deleted group"}`}</small>
+      <b>{title(item)}{amount(item)}</b>
+      {item.across && <small>Settled everything between you: {cleared(item.across)}</small>}
+      <small>{day(item.date)}{!groupId && !item.across && ` · ${item.groupName || "Deleted group"}`}</small>
       <Status item={item} clear={clear} name={accounts.find(account => account._id === item.accountId)?.name || "your account"}
         choose={() => setOpen({ item })} />
       {item.canReverse && <button className="secondary" onClick={() => setOpen({ item, reverse: true })}>Reverse repayment</button>}

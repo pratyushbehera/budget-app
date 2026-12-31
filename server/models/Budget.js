@@ -10,6 +10,16 @@ const PostingSchema = new mongoose.Schema({
   historyBatchId: { type: mongoose.Schema.Types.ObjectId, ref: 'HistoryBatch' },
 }, { _id: false });
 
+// One payment that clears a person across several groups. Each group gets its own settlement, and all of
+// them share this ID. Hidden by default, because other group members must not see the wider payment.
+const BatchSchema = new mongoose.Schema({
+  id: { type: String, required: true },
+  // The one settlement that stands for the whole payment in repayment lists and account balances.
+  lead: { type: Boolean, required: true },
+  // Money that changed hands, from the person who recorded it (userId). Zero when debts cancelled out.
+  paidPaise: { type: Number, required: true, min: 0, validate: Number.isSafeInteger },
+}, { _id: false });
+
 const TransactionSchema = new mongoose.Schema({
   id: { type: String, required: true, unique: true },
   userId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true }, // Added userId
@@ -45,6 +55,7 @@ const TransactionSchema = new mongoose.Schema({
     },
   ],
   posting: { type: PostingSchema, select: false },
+  batch: { type: BatchSchema, select: false },
   // Settlements only. A reversed one stays visible and stops counting towards group debt.
   reversedAt: Date,
   isRecurring: { type: Boolean, default: false },
@@ -57,6 +68,7 @@ const TransactionSchema = new mongoose.Schema({
 
 TransactionSchema.set('optimisticConcurrency', true);
 TransactionSchema.index({ 'posting.userId': 1, 'posting.accountId': 1 }, { sparse: true });
+TransactionSchema.index({ 'batch.id': 1 }, { sparse: true });
 
 const PlanSchema = new mongoose.Schema({
   rolloverBases: { type: Map, of: Number, default: undefined },

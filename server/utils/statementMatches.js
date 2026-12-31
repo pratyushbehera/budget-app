@@ -2,7 +2,7 @@ const Account = require('../models/Account');
 const RepaymentPosting = require('../models/RepaymentPosting');
 const Transfer = require('../models/Transfer');
 const { Transaction } = require('../models/Budget');
-const { isSettlement, settlementSides, storedPaise } = require('./groupLedger');
+const { isSettlement, repaymentPaise, settlementSides, storedPaise } = require('./groupLedger');
 const { indiaDay } = require('./recurringDate');
 
 // Banks often post an entry a few days after someone writes it down.
@@ -30,7 +30,7 @@ async function recordedMoney(userId, account, rows, categories) {
       .select('id date notes category categoryId amount +posting').lean(),
     Transaction.find({ ...range, groupId: { $ne: null }, reversedAt: null, $or: [
       { paidBy: userId }, { paidBy: null, userId }, { 'splitDetails.userId': userId },
-    ] }).select('date notes category amount kind groupId userId paidBy splitDetails +posting').lean(),
+    ] }).select('date notes category amount kind groupId userId paidBy splitDetails +posting +batch').lean(),
     Transfer.find({ ...transferred, userId, $or: [{ from: account._id }, { to: account._id }] }).lean(),
     Account.find({ userId }).select('name').lean(),
   ]);
@@ -53,8 +53,10 @@ async function recordedMoney(userId, account, rows, categories) {
     const { from: payer } = settlementSides(tx);
     const mine = payer === String(userId);
     if (isSettlement(tx)) {
+      // A payment across groups reaches the bank once, as the net amount.
+      if (tx.batch && !(tx.batch.lead && tx.batch.paidPaise)) continue;
       if (elsewhere(repaidFrom.get(String(tx._id)))) continue;
-      found.push({ kind: 'repayment', date: tx.date, label: '', window: WINDOW, units: (mine ? -1 : 1) * storedPaise(tx.amount) });
+      found.push({ kind: 'repayment', date: tx.date, label: '', window: WINDOW, units: repaymentPaise(tx, userId) });
     } else if (mine && !elsewhere(tx.posting?.accountId)) {
       // The bank shows the full amount paid, not this person's share.
       found.push({ kind: 'group', date: tx.date, label: tx.notes || tx.category, window: WINDOW, units: -storedPaise(tx.amount) });

@@ -4,7 +4,7 @@ process.env.EMAIL_PROVIDER = "brevo";
 const { Transaction } = require("../server/models/Budget");
 const Category = require("../server/models/Category");
 const Group = require("../server/models/Group");
-const { ledger } = require("../server/utils/groupLedger");
+const { ledger, suggestions } = require("../server/utils/groupLedger");
 const Activity = require("../server/models/GroupActivity");
 const groups = require("../server/controllers/groupController");
 const { addTransaction, editTransaction, deleteTransaction } = require("../server/controllers/transactionController");
@@ -117,6 +117,13 @@ async function run() {
   assert.equal(ledger({members},[{...rows[0].toObject(),splitDetails:[]}]).review[0].allocated,0);
   await call(groups.getGroupSummary,{},a,409);
   await call(groups.settleUp,{id:"blocked",from:a,to:b,amount:1},a,409);
+  // Paying one suggestion must never bring back a debt between the same two people.
+  const owed = {d1:-1000,d2:-900,d3:-100,c1:1050,c2:950};
+  const all = suggestions(owed);
+  for (const paid of all) {
+    const left = {...owed,[paid.from]:owed[paid.from]+paid.units,[paid.to]:owed[paid.to]-paid.units};
+    assert.deepEqual(suggestions(left),all.filter(s=>s!==paid));
+  }
   await expense(0.01,[0.01,0,0]);
   check("One-paisa debt appears in settlement suggestions",
     (await call(groups.getGroupSummary)).settlements.length,1);
