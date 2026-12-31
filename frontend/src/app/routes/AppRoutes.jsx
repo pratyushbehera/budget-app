@@ -1,8 +1,9 @@
 import { useAuth } from "../../contexts/AuthContext";
 import { LoadingPage } from "../../shared/components/LoadingPage";
 import { StatusPage } from "../../shared/components/StatusPage";
-import { Suspense, lazy } from "react";
-import { Routes, Route, Navigate } from "react-router-dom";
+import { savePendingJoin, signedInPath } from "../../shared/utils/pendingJoin";
+import { Suspense, lazy, useState } from "react";
+import { Routes, Route, Navigate, useParams } from "react-router-dom";
 import { useSelector } from "react-redux";
 
 import ProtectedLayout from "../layouts/ProtectedLayout";
@@ -17,6 +18,7 @@ const CategoryPage = lazy(() => import("@pages/CategoryPage"));
 const PlanPage = lazy(() => import("@pages/PlanPage"));
 const GroupPage = lazy(() => import("@pages/GroupPage"));
 const GroupsPage = lazy(() => import("@pages/GroupsPage"));
+const JoinGroupPage = lazy(() => import("@pages/JoinGroupPage"));
 const ResetPasswordPage = lazy(() => import("@pages/ResetPasswordPage"));
 const VerifyEmailPage = lazy(() => import("@pages/VerifyEmailPage"));
 const ChatPage = lazy(() => import("@pages/ChatPage"));
@@ -34,10 +36,17 @@ function ProtectedRoute({ children }) {
   </StatusPage>;
 }
 
+// Keeps the group link before a signed-out person is sent to sign in.
+function JoinRoute() {
+  const { token } = useParams();
+  useState(() => savePendingJoin(token));
+  return <ProtectedRoute><ProtectedLayout /></ProtectedRoute>;
+}
+
 // Public Route component (redirect to dashboard if already authenticated)
 function PublicRoute({ children }) {
   const token = localStorage.getItem("auth-token");
-  return !token ? children : <Navigate to="/dashboard" replace />;
+  return !token ? children : <Navigate to={signedInPath()} replace />;
 }
 
 function VerificationRoute({ children }) {
@@ -47,7 +56,7 @@ function VerificationRoute({ children }) {
 
   // If fully authenticated & verified → dashboard
   if (isAuthenticated && !requiresVerification) {
-    return <Navigate to="/dashboard" replace />;
+    return <Navigate to={signedInPath()} replace />;
   }
 
   // Otherwise allow access
@@ -87,6 +96,10 @@ export function AppRoutes() {
             </PublicRoute>
           }
         />
+
+        <Route element={<JoinRoute />}>
+          <Route path="/join/:token" element={<JoinGroupPage />} />
+        </Route>
 
         {/* Protected routes */}
         <Route

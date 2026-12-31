@@ -14,6 +14,7 @@ import {
   clearError,
 } from "../../auth/authSlice";
 
+import { signedInPath } from "../../../shared/utils/pendingJoin";
 import { useLogin } from "../../../services/authApi";
 import { useToast } from "../../../contexts/ToastContext";
 
@@ -47,7 +48,7 @@ export default function LoginForm({ onNavigate }) {
 
   const loginMutation = useLogin();
 
-  const from = location.state?.from?.pathname || "/dashboard";
+  const from = location.state?.from?.pathname || signedInPath();
 
   const emailRegister = register("email");
   const passwordRegister = register("password");

@@ -340,9 +340,11 @@
 .fp-ui .fp-role { padding:5px 10px; }
 .fp-ui .fp-group-title p { margin-top:4px; font-size:14px; }
 .fp-ui .fp-stack button:disabled { opacity:.5; cursor:default; }
+.fp-qr { width:min(100%,260px); margin:auto; padding:8px; background:#fff; border-radius:18px; }
+.fp-ui .fp-sheet .fp-qr svg { display:block; width:100%; height:auto; }
 @media(min-width:900px) {
   .fp-welcome .fp-mark { display:none; }
-  .fp-group-title+.fp-actions { max-width:380px; }
+  .fp-group-title~.fp-actions { max-width:380px; }
 }
 @media(max-width:365px) {
   .fp-ui .fp-welcome { gap:4px; }

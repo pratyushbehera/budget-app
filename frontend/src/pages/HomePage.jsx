@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { useLocation } from "react-router-dom";
 import { useAuth } from "../contexts/AuthContext";
 import { Moon, Sun } from "lucide-react";
+import { hasPendingJoin } from "../shared/utils/pendingJoin";
 import { useTheme } from "../contexts/ThemeContext";
 import { Logo } from "../shared/components/Logo";
 import { Sheet } from "../shared/components/Sheet";
@@ -38,6 +39,7 @@ export default function HomePage() {
         <button aria-label="Switch theme" onClick={toggleTheme}>{theme === "light" ? <Moon /> : <Sun />}</button>
       </header>
       {expired && <p className="panel" role="status">Your session expired. Log in again to continue.</p>}
+      {hasPendingJoin() && <p className="panel" role="status">Log in or create an account to join the group.</p>}
       <main>
         <Hero />
         {desktop ? <section className="panel fp-auth-card"><h2>{config.title}</h2>{panel}</section> :
