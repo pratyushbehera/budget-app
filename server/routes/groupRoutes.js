@@ -17,6 +17,7 @@ const {
   getGroupActivity,
 } = require('../controllers/groupController');
 const { getBalances, settleAll } = require('../controllers/settleAllController');
+const { getLink, createLink, removeLink, previewGroup, joinGroup } = require('../controllers/joinController');
 const protect = require('../middleware/authMiddleware');
 
 // CREATE group
@@ -28,6 +29,13 @@ router.get('/', protect, getMyGroups);
 // One balance per person across every shared group
 router.get('/balances', protect, getBalances);
 router.post('/balances/:memberId/settle', protect, settleAll);
+
+// Joining with a link or QR code
+router.get('/join/:token', protect, previewGroup);
+router.post('/join/:token', protect, joinGroup);
+router.get('/:groupId/join-link', protect, getLink);
+router.post('/:groupId/join-link', protect, createLink);
+router.delete('/:groupId/join-link', protect, removeLink);
 
 // Get specific group details
 router.get('/:groupId', protect, getGroupDetails);

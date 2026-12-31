@@ -3,6 +3,7 @@ import { useLocation, useNavigate } from "react-router-dom";
 import { useDispatch } from "react-redux";
 import { loginSuccess } from "../features/auth/authSlice";
 import { useVerifyEmail, useResendEmailOtp } from "../services/authApi";
+import { signedInPath } from "../shared/utils/pendingJoin";
 import { useToast } from "../contexts/ToastContext";
 import { AuthLayout } from "../features/auth/layouts/AuthLayout";
 import Button from "@/shared/system/Button";
@@ -85,7 +86,7 @@ export default function VerifyEmailPage() {
         message: "Your email has been verified successfully.",
       });
 
-      navigate("/dashboard", { replace: true });
+      navigate(signedInPath(), { replace: true });
     } catch (err) {
       if (err.status === 429) {
         addToast({

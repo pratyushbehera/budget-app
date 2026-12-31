@@ -61,6 +61,22 @@ No migration is needed. Deploy the API before the frontend. Do not roll the serv
 
 Tests: [API](settle-all.cjs) and [browser](settle-all-browser.cjs).
 
+## Group links and PDF
+
+The admin can create a QR code and link for a group. It lasts 7 days, and a new one ends the old one. Every member can show it while it is on. Anyone holding it can join without approval, after signing in and confirming. A signed-out visitor sees nothing about the group. Someone with a waiting invitation joins through that invitation. Removing a member turns the link off, because they may have saved it.
+
+| Method and path | Request | Result |
+|---|---|---|
+| GET /api/groups/:groupId/join-link | None | link with token and expiresAt, or null. Members only. |
+| POST /api/groups/:groupId/join-link | None | 201 and a new link. Admin only. |
+| DELETE /api/groups/:groupId/join-link | None | Turns the link off. Admin only. |
+| GET /api/groups/join/:token | None | Name, description, admin's first name, member count and whether the caller already joined. 404 when expired, replaced or unknown. |
+| POST /api/groups/join/:token | None | Adds the caller once and returns groupId. |
+
+Export PDF builds the report on the device, from the same balances the group page shows. It lists members, who pays whom, expenses with shares, and repayments. Account choices are private and never included. Text the bundled font lacks, such as Hindi and emoji, is drawn as pictures and can't be selected or searched. A group on hold lists the expenses to fix instead of balances.
+
+No migration is needed. Deploy the API before the frontend. Tests: [links](join.cjs), [PDF](group-pdf.test.mjs) and [browser](join-browser.cjs).
+
 ## Credit cards
 
 A card is an account of type card. Its balance is negative while money is owed, and screens show the amount owed. A purchase counts as spending on the day it is made. Paying the bill is a transfer from another account to the card, so it changes no income, spending, category, rollover or report. Record cards from Home, Add account.

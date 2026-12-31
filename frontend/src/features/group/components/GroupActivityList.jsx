@@ -6,6 +6,7 @@ import { formatCurrency } from "../../../shared/utils/formatCurrency";
 
 const events = {
   invite: [UserPlus, data => `invited ${data.email}`],
+  joined: [UserPlus, () => "joined with the group link"],
   transaction: [Receipt, data => `added an expense of ${formatCurrency(data.amount)}`],
   transaction_edited: [Pencil, () => "edited an expense"],
   transaction_deleted: [Trash2, data => `deleted an expense of ${formatCurrency(data.amount)}`],

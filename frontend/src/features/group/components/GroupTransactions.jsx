@@ -1,5 +1,6 @@
 import { useSelector } from "react-redux";
 import { useGroupTransactions } from "../../../services/groupApi";
+import { isSettlement } from "../report";
 import { ShowMore } from "../../../shared/components/ShowMore";
 import { formatCurrency } from "../../../shared/utils/formatCurrency";
 
@@ -14,7 +15,7 @@ export default function GroupTransactions({ group, groupId }) {
       {isLoading ? <p>Loading…</p> : error ? <button onClick={() => refetch()}>Retry loading activity</button> :
         !data.length && <p>No expenses yet. Tap Add to split the first one.</p>}
       <ShowMore items={data} label="expenses">{shown => shown.map(tx => {
-        const settlement = tx.kind === "settlement" || (!tx.kind && tx.category === "Settlement" && tx.notes === "Settlement between members");
+        const settlement = isSettlement(tx);
         const payer = name(tx.paidBy || tx.userId) || "Former member";
         return <details className="fp-more" key={tx.id}>
           <summary>{settlement ? tx.reversedAt ? "Reversed settlement" : "Settlement" : tx.notes || "Group expense"} · {formatCurrency(tx.amount)}

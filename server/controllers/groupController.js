@@ -338,7 +338,7 @@ exports.removeMember = async (req, res) => {
     const { groupId } = req.params;
     const { memberId } = req.body;
 
-    const group = await Group.findById(groupId);
+    const group = await Group.findById(groupId).select('+joinLink');
     if (!group) return res.status(404).json({ message: 'Group not found' });
 
     // Only admin
@@ -351,6 +351,8 @@ exports.removeMember = async (req, res) => {
     if (!target || target.userId?.toString() === req.user.id)
       return res.status(400).json({ message: 'Choose a non-admin member or pending invitation' });
     group.members.pull(target._id);
+    // Members can see the join link, so someone removed could use it to come straight back.
+    if (memberId) group.set('joinLink', undefined);
 
     await group.save();
 

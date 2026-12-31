@@ -1,8 +1,8 @@
 # FinPal roadmap
 
-**Merged · Phases 14, 15, 17 and 19** — In main since PRs [36](https://github.com/pratyushbehera/budget-app/pull/36), [50](https://github.com/pratyushbehera/budget-app/pull/50), [51](https://github.com/pratyushbehera/budget-app/pull/51) and [52](https://github.com/pratyushbehera/budget-app/pull/52).
+**Merged · Phases 14, 15, 17, 19 and 20** — In main since PRs [36](https://github.com/pratyushbehera/budget-app/pull/36), [50](https://github.com/pratyushbehera/budget-app/pull/50), [51](https://github.com/pratyushbehera/budget-app/pull/51), [52](https://github.com/pratyushbehera/budget-app/pull/52) and [54](https://github.com/pratyushbehera/budget-app/pull/54).
 
-**In review · Phase 20** — On branch claude/project-thread-5lx654. Phases 21–23 follow, one at a time. The owner asked for phases 20–23 on 31 Dec 2026. Phases 16 and 18 are still open. A phase number does not imply release approval.
+**In review · Phase 21** — On branch claude/project-thread-5lx654. Phases 22 and 23 follow, one at a time. The owner asked for phases 20–23 on 31 Dec 2026. Phases 16 and 18 are still open. A phase number does not imply release approval.
 
 ## Starting point on main
 
@@ -68,16 +68,16 @@ Start with [account rules](audit/PHASE-2.md), the read-only [preview](audit/acco
 - [x] Settle a person once. Each shared group gets its own settlement, so amounts due in both directions clear together.
 - [x] Reverse the whole payment at once. Count it as one entry in each person's private account and in statement matching.
 
-**In review (31 Dec 2026)** — Only the person who owes overall can record it, for the full amount. Partial payments stay on the group page. Groups on hold are left out and named. See [settling rules](audit/PHASE-2.md#settling-a-person-across-groups) and [tests](audit/settle-all.cjs).
+**Merged (31 Dec 2026)** — Only the person who owes overall can record it, for the full amount. Partial payments stay on the group page. Groups on hold are left out and named. See [settling rules](audit/PHASE-2.md#settling-a-person-across-groups) and [tests](audit/settle-all.cjs).
 
 **Acceptance example** — You owe Asha ₹500 in Goa and she owes you ₹200 in Flat. You pay ₹300 once. Both groups show nothing between you, your account drops by ₹300 and other Goa members see only the ₹500 settlement.
 
 ## 21 · Group QR code and PDF export
 
-- [ ] Show a QR code and link to join on the group page. The link must be revocable and expire. A signed-out person signs up or signs in and returns to the group. Opening the link must ask before joining.
-- [ ] Export a group as PDF with members, expenses, each person's share, settlements and current balances.
+- [x] Show a QR code and link to join on the group page. The link must be revocable and expire. A signed-out person signs up or signs in and returns to the group. Opening the link must ask before joining.
+- [x] Export a group as PDF with members, expenses, each person's share, settlements and current balances.
 
-**To settle first** — Only the group admin can invite today. Recommend that only the admin can create or turn off the link, and that anyone holding it can join without approval.
+**In review (31 Dec 2026)** — The owner decided that only the admin can create the code and turn it off. By default it lasts 7 days, every member can show it while it is on, and anyone holding it joins without approval. Removing a member turns it off. See [group links and PDF](audit/PHASE-2.md#group-links-and-pdf).
 
 **Acceptance** — An expired, revoked or guessed link never reveals the group. Joining twice adds one member. The PDF matches the group page to the paise, prints ₹ and long names correctly and leaves out private accounts.
 

@@ -35,6 +35,19 @@ export const useGroupSummary = (groupId) =>
     enabled: !!groupId,
   });
 
+// A group on hold has no balances. The report then lists the expenses to fix instead.
+export const fetchGroupReport = async (groupId) => {
+  const [group, transactions, totals] = await Promise.all([
+    api.get(`/api/groups/${groupId}`),
+    api.get(`/api/groups/${groupId}/transactions`),
+    api.get(`/api/groups/${groupId}/summary`).then(summary => ({ summary }), error => {
+      if (error.data?.review?.length) return { review: error.data.review };
+      throw error;
+    }),
+  ]);
+  return { group, transactions, ...totals };
+};
+
 export const useSharedBalances = (userId) =>
   useQuery({
     queryKey: ["group-balances", userId],
@@ -153,6 +166,41 @@ export const useInviteMember = (groupId) => {
     mutationFn: (member) => api.post(`/api/groups/${groupId}/invite`, member),
 
     onSuccess: () => qc.invalidateQueries(["group", groupId]),
+  });
+};
+
+export const useJoinLink = (groupId) =>
+  useQuery({
+    queryKey: ["group-join-link", groupId],
+    queryFn: () => api.get(`/api/groups/${groupId}/join-link`),
+    staleTime: 0,
+  });
+
+// true makes a new link and ends the old one. false turns it off.
+export const useChangeJoinLink = (groupId) => {
+  const qc = useQueryClient();
+  const path = `/api/groups/${groupId}/join-link`;
+
+  return useMutation({
+    mutationFn: (on) => on ? api.post(path) : api.del(path),
+    onSuccess: (data) => qc.setQueryData(["group-join-link", groupId], data),
+  });
+};
+
+export const useGroupByLink = (token) =>
+  useQuery({
+    queryKey: ["group-by-link", token],
+    queryFn: () => api.get(`/api/groups/join/${encodeURIComponent(token)}`),
+    retry: false,
+    staleTime: 0,
+  });
+
+export const useJoinGroup = (token) => {
+  const qc = useQueryClient();
+
+  return useMutation({
+    mutationFn: () => api.post(`/api/groups/join/${encodeURIComponent(token)}`),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["groups"] }),
   });
 };
 

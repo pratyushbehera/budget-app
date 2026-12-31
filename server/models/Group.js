@@ -40,8 +40,19 @@ const GroupSchema = new mongoose.Schema(
       required: true,
     },
     members: [GroupMemberSchema], // initial empty; creator becomes admin
+    // Anyone holding the token can join until it expires. Hidden by default so group lists never carry it.
+    joinLink: {
+      type: new mongoose.Schema({
+        token: { type: String, required: true },
+        expiresAt: { type: Date, required: true },
+      }, { _id: false }),
+      select: false,
+      default: undefined,
+    },
   },
   { timestamps: true },
 );
+
+GroupSchema.index({ 'joinLink.token': 1 }, { sparse: true });
 
 module.exports = mongoose.model('Group', GroupSchema);
