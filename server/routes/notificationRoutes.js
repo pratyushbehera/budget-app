@@ -10,6 +10,7 @@ const {
   removeNotifications,
   triggerDailyReminder,
   triggerWeeklyInsight,
+  triggerGroupSummary,
 } = require('../controllers/notificationController');
 
 // User routes
@@ -22,5 +23,6 @@ router.delete('/:id', protect, removeNotification);
 // Cron routes (Protected by CRON_SECRET)
 router.post('/cron/daily-reminder', cronAuth, triggerDailyReminder);
 router.post('/cron/weekly-insight', cronAuth, triggerWeeklyInsight);
+router.post('/cron/group-summary', cronAuth, triggerGroupSummary);
 
 module.exports = router;

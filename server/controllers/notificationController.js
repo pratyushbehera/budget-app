@@ -2,6 +2,7 @@ const reportError = require('../utils/reportError');
 const { isValidObjectId } = require('mongoose');
 const Notification = require('../models/Notification');
 const RemovedReminder = require('../models/RemovedReminder');
+const runGroupSummary = require('../jobs/groupSummary');
 const { runDailyReminder, runWeeklyInsight } = require('../jobs/notificationJobs');
 
 // Get notifications for logged in user
@@ -95,6 +96,16 @@ exports.triggerWeeklyInsight = async (req, res) => {
     res.json({ ok:true, job:'weekly', ...counts });
   } catch (err) {
     reportError('Weekly insight error:', err);
+    res.status(500).json({ message: err.message });
+  }
+};
+
+exports.triggerGroupSummary = async (req, res) => {
+  try {
+    const counts = await runGroupSummary();
+    res.json({ ok:true, job:'monthly', ...counts });
+  } catch (err) {
+    reportError('Group summary error:', err);
     res.status(500).json({ message: err.message });
   }
 };

@@ -2,7 +2,7 @@
 
 ## Review status
 
-All three GitHub schedules are disabled until the owner authorizes them. Scheduled Actions use the default branch. Changes are tested with synthetic accounts and an isolated database.
+The recurring, daily and weekly schedules have been on since the owner authorized them on 28 December 2026. The monthly group email has no schedule yet and needs separate approval. Scheduled Actions use the default branch. Changes are tested with synthetic accounts and an isolated database.
 
 The runs of 27 and 28 December 2026 failed with "Backend did not confirm the requested job". Production still served the August backend ce9dbd4, which answered HTTP 200 with only a message and no job confirmation. Replaying the current trigger against that revision gives the same error, and the current backend passes. The HTTP 200 also shows that BACKEND_URL and CRON_SECRET were accepted. Those runs still executed the old jobs, so they may have written reminders.
 
@@ -21,7 +21,17 @@ Home → Bills & subscriptions shows scheduled expenses still unpaid for the sel
 
 Choose Add to transactions on a bill to confirm its amount and payment date and record it, including before its due date. This settles the same recurringRuleId plus dueDate item that Home approves, so a bill recorded in one place leaves the other and the recurring job does not raise it again. Deploy the backend before the frontend, because the button needs POST /api/v1/bills/:id/record.
 
-Recurring processing advances at most 12 overdue occurrences per rule per run. Pending items require approval before posting. Active expense rules generate in-app notifications for tomorrow and today in India time, once per due date and reminder stage. The same job reminds about unpaid [credit card bills](PHASE-2.md#credit-cards) three days before the due date and on it. Daily reminders are separate and target users without a personal transaction that day. Weekly insights are written once per user and end date, and emailed to people with a verified address who have not turned off Weekly spending email in Settings: the total, the change from the 7 days before, the top categories and the largest expense. People without spending that week get nothing. The run fails if an email could not be sent, and running it again on the same day sends only the missing ones. New reminders and insights are also sent to devices whose owner turned on device notifications, if the server has VAPID keys. Deleting a reminder also stops a retry of the same job from recreating it for three days. Only the weekly insight sends email. No bank debit or SMS is initiated.
+Recurring processing advances at most 12 overdue occurrences per rule per run. Pending items require approval before posting. Active expense rules generate in-app notifications for tomorrow and today in India time, once per due date and reminder stage. The same job reminds about unpaid [credit card bills](PHASE-2.md#credit-cards) three days before the due date and on it. Daily reminders are separate and target users without a personal transaction that day. Weekly insights are written once per user and end date, and emailed to people with a verified address who have not turned off Weekly spending email in Settings: the total, the change from the 7 days before, the top categories and the largest expense. People without spending that week get nothing. The run fails if an email could not be sent, and running it again on the same day sends only the missing ones. New reminders and insights are also sent to devices whose owner turned on device notifications, if the server has VAPID keys. Deleting a reminder also stops a retry of the same job from recreating it for three days. Only the weekly insight and the monthly group email send email. No bank debit or SMS is initiated.
+
+## Monthly group email
+
+Each member of a group gets last month's total, their share, what they paid, the largest expenses and who pays whom now. The month is the one before today's date in India, so a late or repeated run covers the same month. GroupEmail stores one row per member, group and month before sending. A failed send removes its row, the run fails, and the next run sends only the missing emails.
+
+Nothing is sent for a settled group, to a pending invitee, to an unverified address or to someone who turned it off. A group whose only debts are old still gets the email. If some shares don't add up, the email says the balance is on hold instead of showing one.
+
+Members turn it off per group with the switch on the group page or the link in the email. The link is signed with JWT_SECRET, works signed out and changes only that person's setting for that group. Opening it changes nothing until the button is pressed, because mail scanners open links. Changing JWT_SECRET breaks links in emails already sent. The switch still works.
+
+[group-summary.yml](../.github/workflows/group-summary.yml) has no schedule. A manual run emails real members. After the owner approves, add the schedule written at the top of that file.
 
 ## Local checks
 

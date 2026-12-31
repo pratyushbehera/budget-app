@@ -1,0 +1,26 @@
+name: Group Summary Email
+# Switched off. A manual run emails real members, so ask the owner first. To send it every month, add:
+#   schedule:
+#     - cron: "30 4 1,2 * *"
+# The second day is a backup in case GitHub skips the first. Nobody gets the same summary twice.
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: finpal-group-summary
+  cancel-in-progress: false
+jobs:
+  trigger:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - name: Run monthly job and verify completion
+        env:
+          BACKEND_URL: ${{ secrets.BACKEND_URL }}
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+        run: node audit/trigger-job.cjs monthly

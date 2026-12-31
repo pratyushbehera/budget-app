@@ -16,7 +16,7 @@ const transporter = nodemailer.createTransport({
 });
 
 // Throws when the mail server refuses the message, so callers never report an email that was not sent.
-const sendEmail = async ({ to, subject, html, text }) => {
+const sendEmail = async ({ to, subject, html, text, list }) => {
   try {
     await transporter.sendMail({
       from: { name: process.env.BREVO_FROM_NAME || 'FinPal', address: process.env.BREVO_FROM_EMAIL },
@@ -24,6 +24,7 @@ const sendEmail = async ({ to, subject, html, text }) => {
       subject,
       html,
       text,
+      list,
     });
   } catch (err) {
     reportError('Send email', err);
