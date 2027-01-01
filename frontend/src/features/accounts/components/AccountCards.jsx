@@ -3,9 +3,9 @@ import { CreditCard, Landmark, Plus, Wallet } from "lucide-react";
 import { useAccounts, useAccountAction } from "../../../services/accountApi";
 import { Sheet } from "../../../shared/components/Sheet";
 import { ShowMore } from "../../../shared/components/ShowMore";
-import { formatCurrency } from "../../../shared/utils/formatCurrency";
 import { balanceText, billText, readCard } from "../card.mjs";
-import { goalPlan } from "../goal.mjs";
+import { goalPlan, monthName } from "../../goals/goal.mjs";
+import { GoalBar, Guidance } from "../../goals/components/GoalProgress";
 import { AccountHistory } from "./AccountHistory";
 import { CardFields, CardSummary, PayBill } from "./CardDetails";
 import { Reconciliation } from "./Reconciliation";
@@ -14,13 +14,6 @@ import { Transfers } from "./Transfers";
 
 const icons = { bank: Landmark, card: CreditCard };
 const types = { bank: "Bank", wallet: "Wallet", cash: "Cash", card: "Credit card" };
-
-function Guidance({ plan }) {
-  if (!plan.remaining) return <>Goal reached</>;
-  if (plan.overdue) return <>Deadline passed · Choose a new month</>;
-  if (!plan.months) return null;
-  return <>{formatCurrency(plan.monthly / 100)} {plan.months === 1 ? "this month" : `per month · ${plan.months} months`}</>;
-}
 
 function AccountForm({ account, save, pending, hidden }) {
   const [target, setTarget] = useState(account?.goal ? String(account.goal.targetPaise / 100) : "");
@@ -168,13 +161,12 @@ export function AccountCards({ format, hidden, step = Infinity }) {
 
 function Goal({ account: { goal, balancePaise }, hidden, format }) {
   const plan = goalPlan(goal, balancePaise);
-  const saved = Math.max(0, balancePaise);
   return <small className="grid gap-1">
     {goal.name}
     {!hidden && <>
-      <progress className="w-full max-w-full accent-emerald-400" aria-label={goal.name} max={goal.targetPaise} value={Math.min(saved, goal.targetPaise)} />
+      <GoalBar goal={goal} savedPaise={balancePaise} />
       {plan.remaining > 0 && `${format(plan.remaining / 100)} to go`}
-      {goal.dueMonth && <small>By {new Date(`${goal.dueMonth}-01T00:00:00`).toLocaleDateString("en-IN", { month: "short", year: "numeric" })}</small>}
+      {goal.dueMonth && <small>By {monthName(goal.dueMonth)}</small>}
       <Guidance plan={plan} />
     </>}
   </small>;

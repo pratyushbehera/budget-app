@@ -85,7 +85,7 @@ test("participant dashboard and history show the same share without settlement c
   assert.equal(result.categorySpend["Group expense"],33.34);
 });
 
-import { goalPlan } from "../frontend/src/features/accounts/goal.mjs";
+import { goalPlan } from "../frontend/src/features/goals/goal.mjs";
 
 test("monthly guidance includes both endpoint months and rounds up to a paise", () => {
   const today = new Date(2026, 11, 31);

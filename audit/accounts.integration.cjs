@@ -217,6 +217,7 @@ async function run() {
     await require('./settle-all.cjs')({api});
     await require('./join.cjs')({api});
     await require('./group-email.cjs')({api,server});
+    await require('./goals.cjs')({api});
     await require('./cards.cjs')({api,riya});
     await require('./chat.cjs').check({server,alex,a,b});
     if (process.env.CHECK_BROWSER === '1') {
