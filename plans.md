@@ -1,8 +1,8 @@
 # FinPal roadmap
 
-**Merged · Phases 14, 15, 17, 19 and 20** — In main since PRs [36](https://github.com/pratyushbehera/budget-app/pull/36), [50](https://github.com/pratyushbehera/budget-app/pull/50), [51](https://github.com/pratyushbehera/budget-app/pull/51), [52](https://github.com/pratyushbehera/budget-app/pull/52) and [54](https://github.com/pratyushbehera/budget-app/pull/54).
+**Merged · Phases 14, 15, 17, 19, 20 and 21** — In main since PRs [36](https://github.com/pratyushbehera/budget-app/pull/36), [50](https://github.com/pratyushbehera/budget-app/pull/50), [51](https://github.com/pratyushbehera/budget-app/pull/51), [52](https://github.com/pratyushbehera/budget-app/pull/52), [54](https://github.com/pratyushbehera/budget-app/pull/54) and [55](https://github.com/pratyushbehera/budget-app/pull/55).
 
-**In review · Phase 21** — On branch claude/project-thread-5lx654. Phases 22 and 23 follow, one at a time. The owner asked for phases 20–23 on 31 Dec 2026. Phases 16 and 18 are still open. A phase number does not imply release approval.
+**In review · Phase 22** — On branch claude/project-thread-5lx654. Phase 23 follows. The owner asked for phases 20–23 on 31 Dec 2026. Phases 16 and 18 are still open. A phase number does not imply release approval.
 
 ## Starting point on main
 
@@ -77,16 +77,18 @@ Start with [account rules](audit/PHASE-2.md), the read-only [preview](audit/acco
 - [x] Show a QR code and link to join on the group page. The link must be revocable and expire. A signed-out person signs up or signs in and returns to the group. Opening the link must ask before joining.
 - [x] Export a group as PDF with members, expenses, each person's share, settlements and current balances.
 
-**In review (31 Dec 2026)** — The owner decided that only the admin can create the code and turn it off. By default it lasts 7 days, every member can show it while it is on, and anyone holding it joins without approval. Removing a member turns it off. See [group links and PDF](audit/PHASE-2.md#group-links-and-pdf).
+**Merged (31 Dec 2026)** — The owner decided that only the admin can create the code and turn it off. By default it lasts 7 days, every member can show it while it is on, and anyone holding it joins without approval. Removing a member turns it off. See [group links and PDF](audit/PHASE-2.md#group-links-and-pdf).
 
 **Acceptance** — An expired, revoked or guessed link never reveals the group. Joining twice adds one member. The PDF matches the group page to the paise, prints ₹ and long names correctly and leaves out private accounts.
 
 ## 22 · Monthly group summary email
 
-- [ ] Email each active member a monthly summary per group in the current email theme, with the month's spending, their share and who owes whom. Skip a group when everything is settled.
-- [ ] Let each member unsubscribe per group, from a link in the email and from the group page, without affecting other groups or other members.
+- [x] Email each active member a monthly summary per group in the current email theme, with the month's spending, their share and who owes whom. Skip a group when everything is settled.
+- [x] Let each member unsubscribe per group, from a link in the email and from the group page, without affecting other groups or other members.
 
 **Watch out** — GitHub starts this repository's scheduled runs hours late, so the job must use the previous month by date and send at most once per member, group and month. The email link must work without signing in and only change that one setting. Turning the schedule on sends real email, so confirm with the owner first.
+
+**In review (31 Dec 2026)** — Built with the schedule left out, so nothing is sent until the owner turns it on. Only verified addresses get the email, and it is on by default for every group. See [schedules](audit/SCHEDULES.md#monthly-group-email).
 
 **Acceptance** — A repeated or late run sends nothing twice. A settled group, an unsubscribed member and a pending invitee get no email.
 

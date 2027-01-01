@@ -7,6 +7,7 @@ import GroupSummary from "../features/group/components/GroupSummary";
 import GroupMembers from "../features/group/components/GroupMembers";
 import GroupTransactions from "../features/group/components/GroupTransactions";
 import GroupActivityList from "../features/group/components/GroupActivityList";
+import { SummaryEmailSwitch } from "../features/group/components/SummaryEmailSwitch";
 import { Repayments } from "../features/accounts/components/Repayments";
 import { LoadingPage } from "../shared/components/LoadingPage";
 
@@ -43,6 +44,7 @@ const GroupPage = () => {
             <summary>Members and invitations</summary>
             <GroupMembers members={group.members} owner={group.createdBy} isAdmin={isAdmin} groupId={groupId} />
           </details>
+          <SummaryEmailSwitch groupId={groupId} />
         </div>
         <div>
           <GroupTransactions group={group} groupId={groupId} />

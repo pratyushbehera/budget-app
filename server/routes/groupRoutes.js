@@ -18,6 +18,7 @@ const {
 } = require('../controllers/groupController');
 const { getBalances, settleAll } = require('../controllers/settleAllController');
 const { getLink, createLink, removeLink, previewGroup, joinGroup } = require('../controllers/joinController');
+const { getGroupEmail, setGroupEmail } = require('../controllers/groupEmailController');
 const protect = require('../middleware/authMiddleware');
 
 // CREATE group
@@ -36,6 +37,12 @@ router.post('/join/:token', protect, joinGroup);
 router.get('/:groupId/join-link', protect, getLink);
 router.post('/:groupId/join-link', protect, createLink);
 router.delete('/:groupId/join-link', protect, removeLink);
+
+// Monthly summary email. The first two take the signed link from an email instead of a session.
+router.get('/email-link/:token', getGroupEmail);
+router.put('/email-link/:token', setGroupEmail);
+router.get('/:groupId/email', protect, getGroupEmail);
+router.put('/:groupId/email', protect, setGroupEmail);
 
 // Get specific group details
 router.get('/:groupId', protect, getGroupDetails);

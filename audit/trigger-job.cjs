@@ -3,6 +3,7 @@ const routes = {
   recurring: '/api/recurring-cron-run',
   daily: '/api/notifications/cron/daily-reminder',
   weekly: '/api/notifications/cron/weekly-insight',
+  monthly: '/api/notifications/cron/group-summary',
 };
 
 async function trigger(job, env, send = fetch) {
@@ -29,11 +30,11 @@ module.exports = trigger;
 if (require.main === module) {
   trigger(process.argv[2],process.env).then(result=>{
     console.log('Job completed',result.job);
-    for(const key of ['created','advanced','backlog','reminders','insights','emails','emailFailures']) {
+    for(const key of ['created','advanced','backlog','reminders','insights','groups','emails','emailFailures']) {
       if(Number.isSafeInteger(result[key])) console.log(key,result[key]);
     }
     if(result.emailFailures) {
-      console.error('::error::Some weekly emails were not sent. Check the Brevo SMTP key, then run this job again. Only the missing emails are sent.');
+      console.error('::error::Some emails were not sent. Check the Brevo SMTP key, then run this job again. Only the missing emails are sent.');
       process.exitCode=1;
     }
     if(result.backlog) console.warn('::warning::Backlog remains. Review before running another catch-up batch.');

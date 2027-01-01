@@ -416,7 +416,8 @@
 .fp-ui .fp-identity>span { font-size:24px; }
 .fp-ui .fp-identity h2 { display:flex; gap:8px; align-items:center; font-size:25px; margin:18px 0 6px; }
 .fp-identity button.secondary { margin-top:32px; color:var(--text); }
-.fp-profile button.panel.row { gap:10px; justify-content:start; margin:0; padding:14px 18px; }
+.fp-email-switch { margin-top:12px; }
+.fp-email-switch button.panel.row,.fp-profile button.panel.row { gap:10px; justify-content:start; margin:0; padding:14px 18px; }
 .fp-toggle { margin-left:auto; width:42px; border-radius:20px; padding:3px; background:var(--muted); }
 .fp-toggle::after { display:block; content:""; width:18px; height:18px; background:var(--card); border-radius:50%; }
 [aria-checked=true] .fp-toggle { background:var(--mint); }

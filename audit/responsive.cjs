@@ -21,6 +21,7 @@ const fixtures = {
     {id:"p2",name:"Priya",netPaise:125000,groups:[{groupId:"000000000000000000000004",name:"Goa Trip",deltaPaise:125000}]}]},
   ["/api/groups/"+group._id]:group,
   ["/api/groups/"+group._id+"/join-link"]:{link:{token:"a".repeat(24),expiresAt:"2026-09-11T10:00:00Z"}},
+  ["/api/groups/"+group._id+"/email"]:{name:group.name,on:true},
   ["/api/groups/"+group._id+"/activity"]:[
     {_id:"a1",type:"transaction",actorId:users[0],data:{amount:1500},createdAt:"2026-09-04T10:00:00Z"},
     {_id:"a2",type:"invite",actorId:users[1],data:{email:"a.very.long.address.for.wrapping@example.test"},createdAt:"2026-09-03T10:00:00Z"},

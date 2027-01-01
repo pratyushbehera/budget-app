@@ -19,6 +19,7 @@ const PlanPage = lazy(() => import("@pages/PlanPage"));
 const GroupPage = lazy(() => import("@pages/GroupPage"));
 const GroupsPage = lazy(() => import("@pages/GroupsPage"));
 const JoinGroupPage = lazy(() => import("@pages/JoinGroupPage"));
+const UnsubscribePage = lazy(() => import("@pages/UnsubscribePage"));
 const ResetPasswordPage = lazy(() => import("@pages/ResetPasswordPage"));
 const VerifyEmailPage = lazy(() => import("@pages/VerifyEmailPage"));
 const ChatPage = lazy(() => import("@pages/ChatPage"));
@@ -96,6 +97,9 @@ export function AppRoutes() {
             </PublicRoute>
           }
         />
+
+        {/* Works signed in or out */}
+        <Route path="/unsubscribe/:token" element={<UnsubscribePage />} />
 
         <Route element={<JoinRoute />}>
           <Route path="/join/:token" element={<JoinGroupPage />} />

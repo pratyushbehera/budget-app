@@ -204,6 +204,26 @@ export const useJoinGroup = (token) => {
   });
 };
 
+const useEmailSetting = (key, path) =>
+  useQuery({ queryKey: key, queryFn: () => api.get(path), staleTime: 0, retry: false });
+
+const useEmailSwitch = (key, path) => {
+  const qc = useQueryClient();
+
+  return useMutation({
+    mutationFn: (on) => api.put(path, { on }),
+    onSuccess: (data) => qc.setQueryData(key, data),
+  });
+};
+
+const ofGroup = (groupId) => [["group-email", groupId], `/api/groups/${groupId}/email`];
+const ofLink = (token) => [["group-email-link", token], `/api/groups/email-link/${encodeURIComponent(token)}`];
+
+export const useGroupEmail = (groupId) => useEmailSetting(...ofGroup(groupId));
+export const useSwitchGroupEmail = (groupId) => useEmailSwitch(...ofGroup(groupId));
+export const useEmailLink = (token) => useEmailSetting(...ofLink(token));
+export const useSwitchEmailLink = (token) => useEmailSwitch(...ofLink(token));
+
 export const useAcceptInvite = () => {
   const qc = useQueryClient();
 
