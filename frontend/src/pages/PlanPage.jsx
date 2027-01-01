@@ -6,6 +6,7 @@ import { useCategory } from "../services/categoryApi";
 import { formatCurrency } from "../shared/utils/formatCurrency";
 import { AddCategory } from "../features/plan/components/AddCategory";
 import { DeleteCategory } from "../features/plan/components/DeleteCategory";
+import { GoalsLink } from "../features/goals/components/GoalsLink";
 import { LoadingPage } from "../shared/components/LoadingPage";
 import { Landscape } from "../shared/components/Landscape";
 
@@ -112,6 +113,7 @@ export default function PlanPage() {
         </div>
       </article></div>
     )}
+    {!draft && <GoalsLink />}
     {modal === "add" ? <AddCategory initialType={type} onSaved={setType} onClose={close} /> : modal && <DeleteCategory category={modal} onClose={close} />}
   </div>;
 }

@@ -59,6 +59,7 @@ app.use('/api', async (req, res, next) => {
 // Feature routes
 app.use('/api/v1/imports', require('./routes/importRoutes'));
 app.use('/api/v1/accounts', require('./routes/accountRoutes'));
+app.use('/api/v1/goals', require('./routes/goalRoutes'));
 app.all('/api/mcp', require('./middleware/authMiddleware'), require('./mcp'));
 app.use('/api/auth', authRoutes);
 app.use('/api/transactions', transactionRoutes);

@@ -16,6 +16,7 @@ const ProfilePage = lazy(() => import("@pages/ProfilePage"));
 const TransactionPage = lazy(() => import("@pages/TransactionPage"));
 const CategoryPage = lazy(() => import("@pages/CategoryPage"));
 const PlanPage = lazy(() => import("@pages/PlanPage"));
+const GoalsPage = lazy(() => import("@pages/GoalsPage"));
 const GroupPage = lazy(() => import("@pages/GroupPage"));
 const GroupsPage = lazy(() => import("@pages/GroupsPage"));
 const JoinGroupPage = lazy(() => import("@pages/JoinGroupPage"));
@@ -115,6 +116,7 @@ export function AppRoutes() {
         >
           <Route path="/dashboard" element={<DashboardPage />} />
           <Route path="/plan" element={<PlanPage />} />
+          <Route path="/goals" element={<GoalsPage />} />
           <Route path="/profile" element={<ProfilePage />} />
           <Route path="/transactions" element={<TransactionPage />} />
           <Route path="/categories" element={<CategoryPage />} />

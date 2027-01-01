@@ -117,3 +117,15 @@ The HistoryBatch collection needs its unique index on (userId, requestId). No ba
 ## Tests
 
 Install locked server dependencies, then run `npm test` from server. Run `MONGOD=/path/to/mongod npm run test:accounts` for MongoDB integration. The test launches a disposable local process and Express router with synthetic accounts. It overrides MONGODB_URI with a disposable loopback connection. MongoDB 8.0.12 and Node 24 were used for verification.
+
+## Goals
+
+Open Goals from the menu or the Plan page. A goal has a name, a target and an optional deadline month. Progress is the sum of its contributions. The monthly amount uses the same rule as account goals. Goals tracked by an account balance are listed below and are changed under Accounts.
+
+A contribution only marks money as saved. It is stored apart from transactions, so it never changes spending, income, budgets or account balances. With two accounts that aren't cards, a contribution can also record a transfer between them. That transfer then decides whether the contribution counts: reversing it in Transfer history removes the contribution from the goal, and removing the contribution reverses it. Its amount can't be edited, only removed and added again.
+
+Deleting a goal deletes its contribution history. Transfers and balances stay.
+
+- GET and POST /api/v1/goals, PUT and DELETE /api/v1/goals/:id. Body: name, targetPaise and optional dueMonth (YYYY-MM). Names are unique per person.
+- GET and POST /api/v1/goals/:id/contributions, PUT and DELETE /api/v1/goals/:id/contributions/:entryId. Body: amountPaise, date, and for a new one requestId and optional move with from and to. Sending the same requestId again adds nothing.
+- Deploy the backend before the frontend.

@@ -1,8 +1,8 @@
 # FinPal roadmap
 
-**Merged · Phases 14, 15, 17, 19, 20 and 21** — In main since PRs [36](https://github.com/pratyushbehera/budget-app/pull/36), [50](https://github.com/pratyushbehera/budget-app/pull/50), [51](https://github.com/pratyushbehera/budget-app/pull/51), [52](https://github.com/pratyushbehera/budget-app/pull/52), [54](https://github.com/pratyushbehera/budget-app/pull/54) and [55](https://github.com/pratyushbehera/budget-app/pull/55).
+**Merged · Phases 14, 15, 17, 19, 20, 21 and 22** — In main since PRs [36](https://github.com/pratyushbehera/budget-app/pull/36), [50](https://github.com/pratyushbehera/budget-app/pull/50), [51](https://github.com/pratyushbehera/budget-app/pull/51), [52](https://github.com/pratyushbehera/budget-app/pull/52), [54](https://github.com/pratyushbehera/budget-app/pull/54), [55](https://github.com/pratyushbehera/budget-app/pull/55) and [56](https://github.com/pratyushbehera/budget-app/pull/56).
 
-**In review · Phase 22** — On branch claude/project-thread-5lx654. Phase 23 follows. The owner asked for phases 20–23 on 31 Dec 2026. Phases 16 and 18 are still open. A phase number does not imply release approval.
+**In review · Phase 23** — On branch claude/project-thread-5lx654. The owner asked for phases 20–23 on 31 Dec 2026. Phases 16 and 18 are still open. A phase number does not imply release approval.
 
 ## Starting point on main
 
@@ -88,16 +88,16 @@ Start with [account rules](audit/PHASE-2.md), the read-only [preview](audit/acco
 
 **Watch out** — GitHub starts this repository's scheduled runs hours late, so the job must use the previous month by date and send at most once per member, group and month. The email link must work without signing in and only change that one setting. Turning the schedule on sends real email, so confirm with the owner first.
 
-**In review (31 Dec 2026)** — Built with the schedule left out, so nothing is sent until the owner turns it on. Only verified addresses get the email, and it is on by default for every group. See [schedules](audit/SCHEDULES.md#monthly-group-email).
+**Merged (1 Jan 2027)** — Built with the schedule left out. The owner chose to keep emails off, so nothing is sent until they turn it on. Only verified addresses get the email, and it is on by default for every group. See [schedules](audit/SCHEDULES.md#monthly-group-email).
 
 **Acceptance** — A repeated or late run sends nothing twice. A settled group, an unsubscribed member and a pending invitee get no email.
 
 ## 23 · Goals
 
-- [ ] Add, edit and delete goals with a name, target and optional deadline.
-- [ ] Contribute to a goal and correct a contribution. Show progress, contribution history and the monthly amount needed.
+- [x] Add, edit and delete goals with a name, target and optional deadline.
+- [x] Contribute to a goal and correct a contribution. Show progress, contribution history and the monthly amount needed.
 
-**To settle first** — An account can already hold one savings goal, tracked by its balance. Decide whether those move to the new goals, and whether a contribution only sets money aside or also records a transfer. Recommend keeping one Goals page for both, with the transfer optional.
+**In review (1 Jan 2027)** — A contribution sets money aside, and a transfer between two accounts is optional. This follows the recommendation, which the owner can still change. Goals set on an account stay there and are also shown on the Goals page. See [goals](audit/PHASE-2.md#goals).
 
 **Acceptance** — Contributions never count as spending or income. Deleting a goal keeps account balances unchanged. Progress matches the contributions to the paise.
 

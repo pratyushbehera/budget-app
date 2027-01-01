@@ -15,6 +15,12 @@ const invite = {
 const fixtures = {
   "/api/auth/me":users[0],
   "/api/categories":[{_id:"000000000000000000000005",name:"Dinner",type:"Expense",group:"Wants"}],
+  "/api/v1/goals":{goals:[
+    {_id:"goal1",name:"A long family holiday in Japan and Korea",targetPaise:35000000,dueMonth:"2027-08",savedPaise:8750050},
+    {_id:"goal2",name:"Laptop",targetPaise:9000000,savedPaise:9000000},
+    {_id:"goal3",name:"Emergency fund",targetPaise:5000000,dueMonth:"2026-08",savedPaise:0}]},
+  "/api/v1/goals/goal1/contributions":{contributions:Array.from({length:8},(_,i)=>({_id:"c"+i,date:"2026-08-0"+(8-i),amountPaise:1093756,
+    move:i?undefined:{from:"bank",to:"cash"}}))},
   "/api/groups":[group,invite],
   "/api/groups/balances":{review:[{groupId:"g9",name:"Old flat"}],people:[
     {id:"p1",name:"Rahul",netPaise:-30000,groups:[{groupId:"000000000000000000000004",name:"Goa Trip",deltaPaise:-50000},{groupId:"g2",name:"Office lunches with a long name",deltaPaise:20000}]},
@@ -252,6 +258,25 @@ Object.assign(fixtures,{
   await click("Plan");
   await page.getByText("Budget Plan",{exact:true}).first().waitFor();
   await capture("AppPlan");
+  await page.getByRole("link",{name:/^Goals/}).click();
+  for(const width of [320,1280,390]){
+    await page.setViewportSize({width,height:844});
+    await page.getByRole("heading",{name:"Goals"}).waitFor();
+    await page.getByText("Deadline passed · Choose a new month").waitFor();
+    await capture("AppGoals"+width);
+    await page.locator(".fp-goal-list button").first().click();
+    await page.getByText("5 of 8 contributions").waitFor();
+    for(const open of [null,"Add money","Edit goal","Delete goal"]){
+      if(open)await click(open);
+      assert.ok(await page.locator("dialog").last().evaluate(el=>el.scrollWidth<=el.clientWidth),(open||"Goal")+" sheet overflows at "+width);
+      await capture("AppGoal"+(open||"").replace(" ","")+width);
+      if(open)await page.locator("dialog").last().getByRole("button",{name:"Close"}).click();
+    }
+    await click("Close");
+  }
+  await click("Switch theme");
+  await capture("AppGoalsLight");
+  await click("Switch theme");
   await click("Groups");
   await page.getByText("Money Groups").waitFor();
   await page.getByText("Flat 4B").waitFor();

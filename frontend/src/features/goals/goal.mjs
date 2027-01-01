@@ -7,3 +7,5 @@ export function goalPlan(goal, balancePaise, today = new Date()) {
   if (months <= 0) return { remaining, overdue: true };
   return { remaining, months, monthly: Math.ceil(remaining / months) };
 }
+
+export const monthName = month => new Date(`${month}-01T00:00:00`).toLocaleDateString("en-IN", { month: "short", year: "numeric" });

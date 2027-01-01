@@ -85,7 +85,7 @@ export default function ProtectedLayout() {
       {sheet === "add" && <AddTransaction groupId={group?.params.groupId} onClose={close} />}
       {sheet === "notifications" && <NotificationSheet onClose={close} />}
       {sheet === "menu" && <Sheet title="FinPal" onClose={close}>
-        {[["Profile", "/profile"], ["Categories", "/categories"], ["AI chat", "/chat"]].map(([title, path]) =>
+        {[["Goals", "/goals"], ["Profile", "/profile"], ["Categories", "/categories"], ["AI chat", "/chat"]].map(([title, path]) =>
           <button key={path} className="row" onClick={() => { close(); navigate(path, { state: { page } }); }}>{title}</button>,
         )}
         <button className="row" onClick={() => { forgetDevice().catch(() => {}); logout(); navigate("/", { replace: true }); }}>Log out</button>
